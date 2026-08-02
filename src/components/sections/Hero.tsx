@@ -1,0 +1,50 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { gsap } from "gsap";
+import { profile } from "@/content/profile";
+import { Button } from "@/components/ui/Button";
+
+export function Hero() {
+  const nameRef = useRef<HTMLHeadingElement>(null);
+  const taglineRef = useRef<HTMLParagraphElement>(null);
+  const ctaRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
+      tl.from(nameRef.current, { opacity: 0, y: 24, duration: 0.7 })
+        .from(taglineRef.current, { opacity: 0, y: 16, duration: 0.6 }, "-=0.35")
+        .from(
+          ctaRef.current ? ctaRef.current.children : [],
+          { opacity: 0, y: 12, duration: 0.5, stagger: 0.1 },
+          "-=0.3"
+        );
+    });
+    return () => ctx.revert();
+  }, []);
+
+  return (
+    <section className="mx-auto flex min-h-[80vh] max-w-3xl flex-col justify-center px-6 py-24">
+      <h1
+        ref={nameRef}
+        className="font-display text-5xl font-medium text-foreground sm:text-6xl"
+      >
+        {profile.name}
+      </h1>
+      <p ref={taglineRef} className="mt-4 max-w-xl text-lg text-muted">
+        {profile.tagline}
+      </p>
+      <div ref={ctaRef} className="mt-8 flex flex-wrap gap-3">
+        {profile.resumeUrl && (
+          <Button href={profile.resumeUrl} variant="primary" target="_blank">
+            Download résumé
+          </Button>
+        )}
+        <Button href="#contact" variant="secondary">
+          Get in touch
+        </Button>
+      </div>
+    </section>
+  );
+}
