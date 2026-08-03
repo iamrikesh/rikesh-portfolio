@@ -17,34 +17,42 @@ Phase 1's static bundle or SSR output.
   and crops the head out of frame.
 - `Avatar.tsx` — `"use client"`, loads `public/models/avatar.glb` via drei's
   `useGLTF` (self-hosted Draco decoder, see below) and plays whichever clip
-  the file ships (currently "Happy Idle" — FBX2glTF always names the
-  exported clip `mixamo.com` regardless of source, so the code just plays
-  `Object.values(actions)[0]`, not a hardcoded display name). No
-  auto-rotate, no full-body hover reaction — the idle clip plus a scoped
-  head-tracking effect (below) are the only motion.
-  - **Head tracking**: the `mixamorigHead` bone (note: no colon — FBX2glTF/
-    gltf-transform strip `mixamorig:Head`'s colon when sanitizing glTF node
-    names; using the colon version here was a real shipped bug where
-    `scene.getObjectByName` silently returned nothing and tracking no-op'd
-    every frame, until a live user report caught it) rotates toward the
-    cursor (±25° yaw, ±12° pitch, lerped for smoothness) via a `useFrame`
-    callback that layers a small quaternion offset on top of whatever the
-    idle animation already set that frame — it runs after `useAnimations`'
-    own `useFrame` (registered earlier in the same component), so it never
-    fights the idle loop. Deliberately scoped to "near the avatar," not the
-    whole page: R3F's `state.pointer` is normalized to the `<Canvas>`
-    element and isn't clamped when the cursor is outside it, so an
-    `influence` falloff (full strength inside the canvas, fading to 0 by
-    ~1.6x its bounds) keeps this a contained character moment rather than
-    tracking the cursor across the whole site — consistent with
-    DESIGN.md's "no animation on every hover" restraint elsewhere on the
-    page. **Yaw sign**: `targetYaw = state.pointer.x * MAX_YAW * influence`
-    (no negation) — an earlier version negated `pointer.x`, which a live
-    user report caught as inverted (moving the cursor right turned the
-    head left). Don't re-add the negation without re-verifying against a
-    real screenshot comparison; the "obvious" sign from first-principles
-    reasoning about NDC axes was wrong once already in this file (see the
-    camera `rotation` note above too).
+  the file ships (currently "Happy Idle" at Mixamo's default 50/50
+  Overdrive/Character Arm-Space — see the pipeline note on why *not*
+  amplified — FBX2glTF always names the exported clip `mixamo.com`
+  regardless of source, so the code just plays `Object.values(actions)[0]`,
+  not a hardcoded display name). No auto-rotate, no full-body hover
+  reaction — the idle clip plus a scoped look-tracking effect (below) are
+  the only motion.
+  - **Look tracking**: NOT head-only. A weighted chain —
+    `mixamorigSpine2` (0.15), `mixamorigNeck` (0.35), `mixamorigHead` (1.0)
+    (no colons — FBX2glTF/gltf-transform strip `mixamorig:X`'s colon when
+    sanitizing glTF node names; using colons here was a real shipped bug
+    where `scene.getObjectByName` silently returned nothing and tracking
+    no-op'd every frame, until a live user report caught it) — each gets
+    the same yaw/pitch offset scaled by its own weight, so the upper spine
+    and neck subtly participate along with the head. A head that swivels
+    with zero torso participation reads as robotic; a live user report
+    ("look natural... completely rigid") confirmed this in practice, not
+    just in theory. Rotates toward the cursor (±30° yaw, ±14° pitch at the
+    head, less at neck/spine, lerped at 0.12 for smoothness) via a
+    `useFrame` callback that layers a small quaternion offset on top of
+    whatever the idle animation already set that frame for each bone — it
+    runs after `useAnimations`' own `useFrame` (registered earlier in the
+    same component), so it never fights the idle loop. Deliberately scoped
+    to "near the avatar," not the whole page: R3F's `state.pointer` is
+    normalized to the `<Canvas>` element and isn't clamped when the cursor
+    is outside it, so an `influence` falloff (full strength inside the
+    canvas, fading to 0 by ~1.6x its bounds) keeps this a contained
+    character moment rather than tracking the cursor across the whole site
+    — consistent with DESIGN.md's "no animation on every hover" restraint
+    elsewhere on the page. **Yaw sign**: `targetYaw = state.pointer.x *
+    MAX_YAW * influence` (no negation) — an earlier version negated
+    `pointer.x`, which a live user report caught as inverted (moving the
+    cursor right turned the head left). Don't re-add the negation without
+    re-verifying against a real screenshot comparison; the "obvious" sign
+    from first-principles reasoning about NDC axes was wrong once already
+    in this file (see the camera `rotation` note above too).
 - `CanvasFallback.tsx` — pulsing placeholder box shown while the JS chunk
   loads.
 - `StaticAvatarFallback.tsx` — static image (`public/avatar-fallback.webp`)
@@ -64,19 +72,32 @@ below), the whole pipeline was done headlessly instead:
    claude-in-chrome, with the user handling login): character **Remy**,
    animation **"Happy Idle"** (swapped from the original "Breathing Idle"
    — the user wanted a more playful/cheerful pose than that clip's very
-   subtle, almost-motionless sway), with Mixamo's own **Overdrive** and
-   **Character Arm-Space** sliders raised from the 50/50 default to
-   **76/76** before export — this amplifies the *same* clip's existing
-   motion curve (bigger, more open arm movement) rather than swapping to a
-   different clip. Tried 100/100 first: looked stretched/awkward (arms out
-   like a shrug), not more lively — dialed back to 76 for a natural-looking
-   boost. Gesture-style clips (Cheering, Fist Pump, Cocky, etc.) were
-   considered and rejected: they're one-shot game actions meant to blend
-   back to an idle, not built to loop seamlessly — looping one forever
-   would show a jarring reset snap each cycle. Only clips actually in
-   Mixamo's Idle family loop cleanly. Exported as FBX Binary, With Skin
-   (no "In Place" option was offered — idle clips have no root motion to
-   cancel out).
+   subtle, almost-motionless sway), **at Mixamo's default 50/50
+   Overdrive/Character Arm-Space**. This went through two failed attempts
+   first, worth recording so they aren't retried:
+   - **100/100**: looked stretched/awkward (arms out like a shrug), not
+     more lively.
+   - **76/76**: looked better in isolation, but a live user report
+     ("looks completely robotic... natural, flexible in its hand and leg")
+     traced to a real cause — inspecting the actual animation channel data
+     (`gltf-transform`'s JS API, comparing min/max per channel) showed
+     fingers and legs only ever rotate ~1-7° in this clip; that's *inherent
+     to the mocap*, not a compression artifact (verified the shipped
+     Draco-compressed file has identical channel ranges to the raw
+     FBX2glTF output). Amplifying Overdrive scales the *arms/spine/head*
+     motion (which has a much larger natural range) without touching that
+     tiny finger/leg range, widening the gap between "big amplified
+     movement up top" and "near-static extremities" — that mismatch reads
+     as robotic, and cranking Overdrive further makes it worse, not
+     better. Reverted to the 50/50 default, which is proportionate to the
+     mocap's actual secondary motion.
+   - Gesture-style clips (Cheering, Fist Pump, Cocky, etc.) were also
+     considered and rejected for the base loop: they're one-shot game
+     actions meant to blend back to an idle, not built to loop seamlessly
+     — looping one forever would show a jarring reset snap each cycle.
+     Only clips actually in Mixamo's Idle family loop cleanly.
+   - Exported as FBX Binary, With Skin (no "In Place" option was offered —
+     idle clips have no root motion to cancel out).
 2. **Convert FBX → `.glb`**: `FBX2glTF` (the `fbx2gltf` npm package's
    bundled binary, `node_modules/fbx2gltf/bin/<platform>/FBX2glTF`), run
    directly — no Blender needed for a straight format conversion.
@@ -109,12 +130,19 @@ below), the whole pipeline was done headlessly instead:
 7. Working/source files (`avatar-source.fbx`, unoptimized `avatar-source.glb`)
    live in `public/models/_source/`, which is git-ignored.
 
-Final shipped asset: `public/models/avatar.glb`, **1.43MB** (target was
-≤2MB). `public/avatar-fallback.webp`, 6.8KB — captured from the full
+Final shipped asset: `public/models/avatar.glb`, **1.44MB** (target was
+≤2MB). `public/avatar-fallback.webp`, 6.4KB — captured from the full
 container div (canvas + background glow), not just the raw canvas, so the
 no-WebGL fallback matches what WebGL users see, including the background.
 Regenerate this fallback image any time the shipped pose/animation
 changes — it's a static screenshot, not derived at build time.
+
+**If genuinely more visible hand/leg motion is wanted later**: it isn't
+achievable by tuning Mixamo's sliders (see above) — it needs a source clip
+with a larger inherent secondary-motion range (check with the
+`check-animation-variance` approach: read channel min/max per bone via
+`@gltf-transform/core`, don't eyeball it in the preview pane) or manual
+keyframe work in Blender.
 
 **Skin tone**: the `Remy_Body_Diffuse` texture (the only texture covering
 exposed skin — clothing/hair/shoes are separate meshes/textures) is tinted

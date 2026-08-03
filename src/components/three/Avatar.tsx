@@ -6,12 +6,20 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF, useAnimations } from "@react-three/drei";
 
 const MODEL_URL = "/models/avatar.glb";
-// Note: no colon — FBX2glTF/gltf-transform strip it from "mixamorig:Head"
-// when sanitizing node names for the glTF node-name spec.
-const HEAD_BONE_NAME = "mixamorigHead";
-const MAX_YAW = MathUtils.degToRad(25);
-const MAX_PITCH = MathUtils.degToRad(12);
-const LOOK_SMOOTHING = 0.08;
+const MAX_YAW = MathUtils.degToRad(30);
+const MAX_PITCH = MathUtils.degToRad(14);
+const LOOK_SMOOTHING = 0.12;
+
+// A head that swivels with zero neck/torso participation reads as robotic —
+// real "look at something" motion is a chain, most rotation at the head,
+// tapering down through the neck and upper spine. Names have no colon:
+// FBX2glTF/gltf-transform strip it from "mixamorig:X" when sanitizing glTF
+// node names.
+const LOOK_CHAIN = [
+  { name: "mixamorigSpine2", weight: 0.15 },
+  { name: "mixamorigNeck", weight: 0.35 },
+  { name: "mixamorigHead", weight: 1 },
+] as const;
 
 // Self-host the Draco decoder (public/draco/) instead of drei's default
 // gstatic.com CDN path, so the pipeline has no third-party runtime dependency.
@@ -21,7 +29,7 @@ export function Avatar() {
   const group = useRef<Group>(null);
   const { scene, animations } = useGLTF(MODEL_URL);
   const { actions } = useAnimations(animations, group);
-  const headRef = useRef<Object3D | null>(null);
+  const chainRefs = useRef<{ node: Object3D; weight: number }[]>([]);
   const lookYaw = useRef(0);
   const lookPitch = useRef(0);
 
@@ -37,19 +45,23 @@ export function Avatar() {
   }, [actions]);
 
   useEffect(() => {
-    headRef.current = scene.getObjectByName(HEAD_BONE_NAME) ?? null;
+    const resolved: { node: Object3D; weight: number }[] = [];
+    for (const { name, weight } of LOOK_CHAIN) {
+      const node = scene.getObjectByName(name);
+      if (node) resolved.push({ node, weight });
+    }
+    chainRefs.current = resolved;
   }, [scene]);
 
-  // Head tracks the cursor, scoped to "near the avatar": R3F's pointer NDC
-  // is relative to the Canvas element and isn't clamped to [-1,1] when the
-  // cursor is outside it, so `influence` fades to 0 as the cursor moves away
-  // from the avatar's own canvas rather than tracking anywhere on the page.
-  // Runs after useAnimations' own useFrame (registered above, earlier in
-  // this component), so this offset layers on top of the idle clip's
-  // per-frame animated pose instead of fighting it.
+  // Head/neck/upper-spine track the cursor together, scoped to "near the
+  // avatar": R3F's pointer NDC is relative to the Canvas element and isn't
+  // clamped when the cursor is outside it, so `influence` fades to 0 as the
+  // cursor moves away from the avatar's own canvas rather than tracking
+  // anywhere on the page. Runs after useAnimations' own useFrame (registered
+  // above, earlier in this component), so this offset layers on top of the
+  // idle clip's per-frame animated pose instead of fighting it.
   useFrame((state) => {
-    const head = headRef.current;
-    if (!head) return;
+    if (chainRefs.current.length === 0) return;
 
     const dist = Math.max(Math.abs(state.pointer.x), Math.abs(state.pointer.y));
     const influence = MathUtils.clamp(1 - (dist - 1) / 0.6, 0, 1);
@@ -59,8 +71,12 @@ export function Avatar() {
     lookYaw.current = MathUtils.lerp(lookYaw.current, targetYaw, LOOK_SMOOTHING);
     lookPitch.current = MathUtils.lerp(lookPitch.current, targetPitch, LOOK_SMOOTHING);
 
-    const offset = new Quaternion().setFromEuler(new Euler(lookPitch.current, lookYaw.current, 0));
-    head.quaternion.multiply(offset);
+    for (const { node, weight } of chainRefs.current) {
+      const offset = new Quaternion().setFromEuler(
+        new Euler(lookPitch.current * weight, lookYaw.current * weight, 0)
+      );
+      node.quaternion.multiply(offset);
+    }
   });
 
   return <primitive ref={group} object={scene} />;
