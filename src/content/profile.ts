@@ -1,17 +1,13 @@
 import type { Profile } from "@/types/content";
 
-// TODO: replace every value below with your real info.
-// Write the bio yourself, in your own voice — don't leave this as generic
-// placeholder copy. See DESIGN.md for why that matters.
+// TODO: write your own tagline and bio, in your own voice — don't ship the
+// AI-drafted version below as final. See DESIGN.md for why that matters.
 export const profile: Profile = {
-  name: "Rikesh",
+  name: "Rikesh Puri",
   tagline: "TODO: one sentence describing what you do",
-  bio: "TODO: 2-4 sentences about who you are, what you work on, and what you care about. Write this yourself.",
-  location: "TODO: City, Country",
-  email: "chocopai29@gmail.com",
-  resumeUrl: "/resume.pdf",
-  socials: [
-    { label: "GitHub", url: "https://github.com/TODO" },
-    { label: "LinkedIn", url: "https://linkedin.com/in/TODO" },
-  ],
+  bio: "TODO: write 2-4 sentences yourself. Draft to react to (not to ship): \"I'm an IT graduate from Kathmandu who works across hardware, networks, and code. Day to day that means diagnosing systems and keeping networks running, and off the clock it means building things — web and mobile apps, blockchain-based record systems, and TradingView indicators in Pine Script.\"",
+  location: "Kathmandu, Nepal",
+  email: "iamrikeshpuri@gmail.com",
+  resumeUrl: undefined,
+  socials: [{ label: "GitHub", url: "https://github.com/iamrikesh" }],
 };

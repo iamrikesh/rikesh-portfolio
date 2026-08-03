@@ -11,15 +11,6 @@ export interface Profile {
   }[];
 }
 
-export interface Job {
-  company: string;
-  role: string;
-  startDate: string;
-  endDate?: string;
-  summary: string;
-  highlights?: string[];
-}
-
 export interface Project {
   slug: string;
   title: string;

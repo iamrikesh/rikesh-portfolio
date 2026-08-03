@@ -8,7 +8,7 @@ export function Projects() {
   return (
     <section id="projects" className="mx-auto max-w-3xl px-6 py-20">
       <Reveal>
-        <SectionHeading eyebrow="03" title="Projects" />
+        <SectionHeading eyebrow="02" title="Projects" />
       </Reveal>
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         {projects.map((project) => (

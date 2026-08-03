@@ -7,7 +7,7 @@ export function Skills() {
   return (
     <section id="skills" className="mx-auto max-w-3xl px-6 py-20">
       <Reveal>
-        <SectionHeading eyebrow="04" title="Skills" />
+        <SectionHeading eyebrow="03" title="Skills" />
       </Reveal>
       <div className="flex flex-col gap-6">
         {skills.map((group) => (

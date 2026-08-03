@@ -1,16 +1,55 @@
 import type { Project } from "@/types/content";
 
-// TODO: replace with your real projects. Use actual screenshots/live links
-// where possible — specifics read as more professional than generic descriptions.
 export const projects: Project[] = [
   {
-    slug: "todo-project-one",
-    title: "TODO Project Name",
-    description: "TODO: what it does and why you built it, in a sentence or two.",
-    tech: ["TODO", "Tech", "Stack"],
+    slug: "electronic-health-record-system",
+    title: "Electronic Health Record System",
+    description:
+      "A blockchain-based medical record system that keeps patient records tamper-evident and auditable across providers.",
+    tech: ["React.js", "Node.js", "Hyperledger Fabric"],
     liveUrl: undefined,
     repoUrl: undefined,
     image: undefined,
     featured: true,
+  },
+  {
+    slug: "park-in",
+    title: "Park In",
+    description: "A mobile app for finding and reserving nearby parking spots in real time.",
+    tech: ["Flutter", "Firebase"],
+    liveUrl: undefined,
+    repoUrl: undefined,
+    image: undefined,
+    featured: true,
+  },
+  {
+    slug: "event-management-system",
+    title: "Event Management System",
+    description: "A ticketing platform for events with built-in payment integration.",
+    tech: ["React.js", "Node.js"],
+    liveUrl: undefined,
+    repoUrl: undefined,
+    image: undefined,
+    featured: true,
+  },
+  {
+    slug: "parents-portal",
+    title: "Parents Portal",
+    description: "A school portal where parents can track academic progress and manage fee payments.",
+    tech: ["PHP"],
+    liveUrl: undefined,
+    repoUrl: undefined,
+    image: undefined,
+    featured: false,
+  },
+  {
+    slug: "vertical-time-stamp",
+    title: "Vertical Time Stamp",
+    description: "A custom TradingView indicator that marks trading sessions and key events directly on the chart.",
+    tech: ["Pine Script"],
+    liveUrl: undefined,
+    repoUrl: undefined,
+    image: undefined,
+    featured: false,
   },
 ];
