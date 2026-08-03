@@ -42,3 +42,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 3D asset pipeline — working files, not needed at runtime (see src/components/three/README.md)
+/public/models/_source/

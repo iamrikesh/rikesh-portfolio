@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Personal portfolio/CV website (Next.js 16, App Router, TypeScript, Tailwind CSS v4). Built in phases: core site (done) first, a 3D avatar (Ready Player Me + React Three Fiber) as a later, additive phase — see the "Phase 2 seam" below.
+Personal portfolio/CV website (Next.js 16, App Router, TypeScript, Tailwind CSS v4). Built in phases: core site (done) first, a 3D avatar (Mixamo + React Three Fiber — see the "Phase 2" note below; the originally-planned Ready Player Me shut down Jan 2026) as a later, additive phase.
 
 ## Commands
 
@@ -25,7 +25,7 @@ There is no test suite in this repo.
 - `src/components/ui/` — small reusable atoms (`Button`, `Card`, `Badge`, `SectionHeading`, `Reveal`)
 - `src/components/layout/` — `Navbar`, `Footer`, `SmoothScroll`
 - `src/components/sections/` — one component per page section, each pulling its data from `src/content/`
-- `src/components/three/` — intentionally empty; reserved seam for the Phase 2 3D avatar (see `DESIGN.md`/plan for the intended shape: a client-only `AvatarScene` loaded via `next/dynamic` with `ssr: false`, so it doesn't affect the current bundle)
+- `src/components/three/` — Phase 2 3D avatar (Mixamo-sourced rigged model + React Three Fiber). `AvatarScene.tsx` is a client-only component loaded via `next/dynamic` with `ssr: false` from `Hero.tsx`, so it doesn't affect static generation. See `src/components/three/README.md` for the asset pipeline and file breakdown.
 
 **Animation stack** (rationale in `DESIGN.md`): Motion (`motion/react`) drives per-section scroll-reveal through the shared `Reveal` wrapper (`src/components/ui/Reveal.tsx`) and variants in `src/lib/animations.ts`; GSAP is used only in `Hero.tsx` for the one staged entrance sequence; Lenis provides global smooth scroll. This split is deliberate — don't add GSAP timelines to other sections or scatter ad-hoc Motion variants outside `lib/animations.ts`.
 
