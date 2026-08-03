@@ -38,7 +38,13 @@ Phase 1's static bundle or SSR output.
     ~1.6x its bounds) keeps this a contained character moment rather than
     tracking the cursor across the whole site — consistent with
     DESIGN.md's "no animation on every hover" restraint elsewhere on the
-    page.
+    page. **Yaw sign**: `targetYaw = state.pointer.x * MAX_YAW * influence`
+    (no negation) — an earlier version negated `pointer.x`, which a live
+    user report caught as inverted (moving the cursor right turned the
+    head left). Don't re-add the negation without re-verifying against a
+    real screenshot comparison; the "obvious" sign from first-principles
+    reasoning about NDC axes was wrong once already in this file (see the
+    camera `rotation` note above too).
 - `CanvasFallback.tsx` — pulsing placeholder box shown while the JS chunk
   loads.
 - `StaticAvatarFallback.tsx` — static image (`public/avatar-fallback.webp`)
@@ -58,7 +64,17 @@ below), the whole pipeline was done headlessly instead:
    claude-in-chrome, with the user handling login): character **Remy**,
    animation **"Happy Idle"** (swapped from the original "Breathing Idle"
    — the user wanted a more playful/cheerful pose than that clip's very
-   subtle, almost-motionless sway). Exported as FBX Binary, With Skin
+   subtle, almost-motionless sway), with Mixamo's own **Overdrive** and
+   **Character Arm-Space** sliders raised from the 50/50 default to
+   **76/76** before export — this amplifies the *same* clip's existing
+   motion curve (bigger, more open arm movement) rather than swapping to a
+   different clip. Tried 100/100 first: looked stretched/awkward (arms out
+   like a shrug), not more lively — dialed back to 76 for a natural-looking
+   boost. Gesture-style clips (Cheering, Fist Pump, Cocky, etc.) were
+   considered and rejected: they're one-shot game actions meant to blend
+   back to an idle, not built to loop seamlessly — looping one forever
+   would show a jarring reset snap each cycle. Only clips actually in
+   Mixamo's Idle family loop cleanly. Exported as FBX Binary, With Skin
    (no "In Place" option was offered — idle clips have no root motion to
    cancel out).
 2. **Convert FBX → `.glb`**: `FBX2glTF` (the `fbx2gltf` npm package's
@@ -93,10 +109,12 @@ below), the whole pipeline was done headlessly instead:
 7. Working/source files (`avatar-source.fbx`, unoptimized `avatar-source.glb`)
    live in `public/models/_source/`, which is git-ignored.
 
-Final shipped asset: `public/models/avatar.glb`, **1.44MB** (target was
-≤2MB). `public/avatar-fallback.webp`, 6.6KB — captured from the full
+Final shipped asset: `public/models/avatar.glb`, **1.43MB** (target was
+≤2MB). `public/avatar-fallback.webp`, 6.8KB — captured from the full
 container div (canvas + background glow), not just the raw canvas, so the
 no-WebGL fallback matches what WebGL users see, including the background.
+Regenerate this fallback image any time the shipped pose/animation
+changes — it's a static screenshot, not derived at build time.
 
 **Skin tone**: the `Remy_Body_Diffuse` texture (the only texture covering
 exposed skin — clothing/hair/shoes are separate meshes/textures) is tinted
