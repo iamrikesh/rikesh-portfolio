@@ -9,38 +9,78 @@ Phase 1's static bundle or SSR output.
 - `AvatarScene.tsx` — `"use client"`, owns the R3F `<Canvas>`, the light rig,
   an `IntersectionObserver`-driven `frameloop` pause when scrolled out of
   view, and an error boundary that falls back to `StaticAvatarFallback` if
-  the model fails to load.
+  the model fails to load. Camera is positioned level (`rotation: [0,0,0]`,
+  overriding R3F's default `lookAt(0,0,0)`) — the model's feet sit at world
+  origin, so without this override the camera pitches down toward the feet
+  and crops the head out of frame.
 - `Avatar.tsx` — `"use client"`, loads `public/models/avatar.glb` via drei's
   `useGLTF` (self-hosted Draco decoder, see below) and plays the "Breathing
-  Idle" clip on loop via `useAnimations`. Static camera, no auto-rotate, no
+  Idle" clip on loop via `useAnimations` (falls back to the first available
+  clip if the exported name differs — FBX2glTF exports it as `mixamo.com`,
+  not the Mixamo UI's display name). Static camera, no auto-rotate, no
   hover/scroll reaction — the idle clip is the only motion.
 - `CanvasFallback.tsx` — pulsing placeholder box shown while the JS chunk
   loads.
-- `StaticAvatarFallback.tsx` — static image shown on no-WebGL, low GPU tier,
-  `prefers-reduced-motion`, or a model-load error. On these paths the
-  three.js/fiber/drei chunk is never fetched at all.
+- `StaticAvatarFallback.tsx` — static image (`public/avatar-fallback.webp`)
+  shown on no-WebGL, low GPU tier, `prefers-reduced-motion`, or a model-load
+  error. On these paths the three.js/fiber/drei chunk is never fetched at
+  all.
 - `useWebGLSupport.ts` — resolves `'webgl' | 'static'`; defaults to
   `'static'` until resolved.
 
-## Asset pipeline (manual, one-time — not automated by this repo)
+## Asset pipeline (as actually run — Blender was not available)
 
-1. **Mixamo** (mixamo.com, free account): pick a character, animation =
-   **"Breathing Idle"**. Export as FBX Binary, With Skin, In Place.
-2. **Convert FBX → `.glb`** in Blender (free): import the FBX (fix the
-   ~100x import scale Mixamo FBX exports have), export via Blender's
-   built-in glTF 2.0 exporter with Draco compression enabled.
-   - **v1 ships Mixamo's default materials as-is** — no palette restyle this
-     pass. Restyling to `DESIGN.md`'s warm-editorial palette (recolor to
-     `--color-foreground`/`--color-accent`, flat matte shading instead of
-     photoreal skin/clothing textures) is a deliberately deferred follow-up,
-     not forgotten — see the plan doc for this phase.
-3. **Optimize**: `npx @gltf-transform/cli optimize <source>.glb
-   public/models/avatar.glb --compress draco --texture-compress webp
-   --texture-resize 1024`. Target ≤2MB, hard ceiling 5MB.
-4. **Static fallback image**: render a screenshot of the model (Blender
-   viewport) to `public/avatar-fallback.webp` for `StaticAvatarFallback`.
-5. Working/source files (`.blend`, pre-optimization `.glb`) go in
-   `public/models/_source/`, which is git-ignored.
+The plan originally called for Blender; it wasn't installed on the dev
+machine, and since the material-restyle pass is deferred anyway (see
+below), the whole pipeline was done headlessly instead:
+
+1. **Mixamo** (mixamo.com, free account — driven interactively via
+   claude-in-chrome, with the user handling login): character **Remy**,
+   animation **"Breathing Idle"**. Exported as FBX Binary, With Skin
+   (no "In Place" option was offered — idle clips have no root motion to
+   cancel out).
+2. **Convert FBX → `.glb`**: `FBX2glTF` (the `fbx2gltf` npm package's
+   bundled binary, `node_modules/fbx2gltf/bin/<platform>/FBX2glTF`), run
+   directly — no Blender needed for a straight format conversion.
+3. **Fix the ~2x scale issue**: Mixamo's raw rig comes out roughly double
+   real human scale (Hips bone at ~2.1m off the ground; a real adult's hip
+   height is ~0.9–1m). This isn't a `node.scale` property (all nodes are
+   `[1,1,1]`) — it's baked into the raw vertex/joint positions. Fixed by
+   applying a uniform scale (`~0.4624`) to the scene-root nodes via the
+   `@gltf-transform/core` JS API, targeting a 1.75m standing height. **If
+   you regenerate this asset from a different Mixamo character, recompute
+   this factor** — measure the bbox height first, don't reuse `0.4624`
+   blindly.
+4. **Textures**: gltf-transform CLI's built-in `--texture-compress` failed
+   in this environment (`colourspace: parameter space not set` — a
+   libvips/sharp version mismatch in its internal resize step, not a
+   problem with the source textures themselves — every texture opens fine
+   in `sharp` standalone). Worked around by resizing/recompressing each
+   texture to 1024px WebP directly via `sharp`, through the
+   `@gltf-transform/core` JS API (`texture.setImage()` /
+   `setMimeType("image/webp")`), registering `EXTTextureWebP` on the
+   document so the extension is properly declared. Diffuse PNGs went from
+   ~1-4.5MB each down to 24-90KB.
+5. **Geometry compression**: `npx @gltf-transform/cli optimize <in> <out>
+   --compress draco --texture-compress false --simplify false` (mesh
+   simplification explicitly disabled — wasn't part of the plan and could
+   visibly degrade the model; the CLI defaults it to `true`).
+6. **Static fallback image**: rather than a Blender viewport render,
+   captured directly from the live rendered `<canvas>` (via a headless
+   Playwright screenshot of the actual dev build) and converted to WebP.
+7. Working/source files (`avatar-source.fbx`, unoptimized `avatar-source.glb`)
+   live in `public/models/_source/`, which is git-ignored.
+
+Final shipped asset: `public/models/avatar.glb`, **1.6MB** (target was
+≤2MB). `public/avatar-fallback.webp`, 6.3KB.
+
+**Still deferred, not forgotten:** v1 ships Mixamo's default
+materials/textures as-is. Restyling to `DESIGN.md`'s warm-editorial palette
+(recolor to `--color-foreground`/`--color-accent`, flat matte shading
+instead of the current photoreal skin/clothing look) is a follow-up pass —
+see the plan doc for this phase. Whoever does that pass will need Blender
+(or equivalent) for the actual material editing; the headless pipeline
+above only handles format conversion, scale, and compression.
 
 ## Draco decoder
 
@@ -48,13 +88,3 @@ Self-hosted at `public/draco/` (copied from
 `node_modules/three/examples/jsm/libs/draco/gltf/`) instead of relying on
 drei's default `gstatic.com` CDN path — `Avatar.tsx` points `useGLTF` at it
 via `useGLTF.setDecoderPath("/draco/")`.
-
-## Status
-
-Code scaffolding is complete. `public/models/avatar.glb` and
-`public/avatar-fallback.webp` do not exist yet — both require the manual
-Mixamo/Blender steps above, which weren't run as part of scaffolding this.
-Until they're added, `AvatarScene`'s error boundary catches the load
-failure and renders `StaticAvatarFallback` — which itself has no image to
-show yet either, so it'll render an empty broken-image box until
-`avatar-fallback.webp` is added.

@@ -50,7 +50,14 @@ export function AvatarScene() {
       <AvatarErrorBoundary>
         <Canvas
           dpr={[1, 1.5]}
-          camera={{ position: [0, 1.4, 3], fov: 35 }}
+          // Model is baked to a 1.75m standing height with feet at y≈0
+          // (see README's asset pipeline) — camera sits at mid-height,
+          // level, so the full figure is framed with margin top/bottom.
+          // rotation is required here: without it, R3F defaults to
+          // camera.lookAt(0,0,0) — since the model's feet are at the
+          // origin, that pitches the camera down toward the feet and
+          // pushes the head out of frame.
+          camera={{ position: [0, 0.9, 3.2], rotation: [0, 0, 0], fov: 32 }}
           frameloop={inView ? "always" : "never"}
         >
           <ambientLight intensity={0.6} />
