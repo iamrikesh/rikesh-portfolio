@@ -17,8 +17,22 @@ Phase 1's static bundle or SSR output.
   `useGLTF` (self-hosted Draco decoder, see below) and plays the "Breathing
   Idle" clip on loop via `useAnimations` (falls back to the first available
   clip if the exported name differs — FBX2glTF exports it as `mixamo.com`,
-  not the Mixamo UI's display name). Static camera, no auto-rotate, no
-  hover/scroll reaction — the idle clip is the only motion.
+  not the Mixamo UI's display name). No auto-rotate, no full-body hover
+  reaction — the idle clip plus a scoped head-tracking effect (below) are
+  the only motion.
+  - **Head tracking**: the `mixamorig:Head` bone rotates toward the cursor
+    (±25° yaw, ±12° pitch, lerped for smoothness) via a `useFrame` callback
+    that layers a small quaternion offset on top of whatever the idle
+    animation already set that frame — it runs after `useAnimations`'
+    own `useFrame` (registered earlier in the same component), so it never
+    fights the breathing loop. Deliberately scoped to "near the avatar,"
+    not the whole page: R3F's `state.pointer` is normalized to the
+    `<Canvas>` element and isn't clamped when the cursor is outside it, so
+    an `influence` falloff (full strength inside the canvas, fading to 0
+    by ~1.6x its bounds) keeps this a contained character moment rather
+    than tracking the cursor across the whole site — consistent with
+    DESIGN.md's "no animation on every hover" restraint elsewhere on the
+    page.
 - `CanvasFallback.tsx` — pulsing placeholder box shown while the JS chunk
   loads.
 - `StaticAvatarFallback.tsx` — static image (`public/avatar-fallback.webp`)
@@ -74,13 +88,21 @@ below), the whole pipeline was done headlessly instead:
 Final shipped asset: `public/models/avatar.glb`, **1.6MB** (target was
 ≤2MB). `public/avatar-fallback.webp`, 6.3KB.
 
-**Still deferred, not forgotten:** v1 ships Mixamo's default
-materials/textures as-is. Restyling to `DESIGN.md`'s warm-editorial palette
-(recolor to `--color-foreground`/`--color-accent`, flat matte shading
-instead of the current photoreal skin/clothing look) is a follow-up pass —
-see the plan doc for this phase. Whoever does that pass will need Blender
-(or equivalent) for the actual material editing; the headless pipeline
-above only handles format conversion, scale, and compression.
+**Skin tone**: the `Remy_Body_Diffuse` texture (the only texture covering
+exposed skin — clothing/hair/shoes are separate meshes/textures) is tinted
+to a light-to-medium brown/tan (`sharp().tint({r:205,g:160,b:122})`) as
+part of step 4 above, before the WebP resize. Re-running the pipeline from
+a different Mixamo character means finding whichever texture(s) actually
+cover skin for that rig — the name won't necessarily be `*_Body_Diffuse`.
+
+**Still deferred, not forgotten:** beyond the skin tone, v1 ships Mixamo's
+default clothing/hair materials as-is. Restyling those to `DESIGN.md`'s
+warm-editorial palette (recolor to `--color-foreground`/`--color-accent`,
+flat matte shading instead of the current photoreal look) is a follow-up
+pass — see the plan doc for this phase. Whoever does that pass will need
+Blender (or equivalent) for the actual material editing; the headless
+pipeline above only handles format conversion, scale, texture tint, and
+compression.
 
 ## Draco decoder
 
