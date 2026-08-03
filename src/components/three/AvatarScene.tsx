@@ -46,7 +46,11 @@ export function AvatarScene() {
   }, []);
 
   return (
-    <div ref={containerRef} className="aspect-square w-full">
+    <div ref={containerRef} className="relative aspect-square w-full">
+      <div
+        aria-hidden="true"
+        className="absolute inset-[6%] -z-10 rounded-full bg-accent/15 blur-2xl"
+      />
       <AvatarErrorBoundary>
         <Canvas
           dpr={[1, 1.5]}

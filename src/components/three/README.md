@@ -7,30 +7,36 @@ Phase 1's static bundle or SSR output.
 ## Files here
 
 - `AvatarScene.tsx` — `"use client"`, owns the R3F `<Canvas>`, the light rig,
-  an `IntersectionObserver`-driven `frameloop` pause when scrolled out of
+  a soft `bg-accent/15 blur-2xl` circular glow behind the canvas (the
+  "background" — pure CSS, not part of the 3D scene), an
+  `IntersectionObserver`-driven `frameloop` pause when scrolled out of
   view, and an error boundary that falls back to `StaticAvatarFallback` if
   the model fails to load. Camera is positioned level (`rotation: [0,0,0]`,
   overriding R3F's default `lookAt(0,0,0)`) — the model's feet sit at world
   origin, so without this override the camera pitches down toward the feet
   and crops the head out of frame.
 - `Avatar.tsx` — `"use client"`, loads `public/models/avatar.glb` via drei's
-  `useGLTF` (self-hosted Draco decoder, see below) and plays the "Breathing
-  Idle" clip on loop via `useAnimations` (falls back to the first available
-  clip if the exported name differs — FBX2glTF exports it as `mixamo.com`,
-  not the Mixamo UI's display name). No auto-rotate, no full-body hover
-  reaction — the idle clip plus a scoped head-tracking effect (below) are
-  the only motion.
-  - **Head tracking**: the `mixamorig:Head` bone rotates toward the cursor
-    (±25° yaw, ±12° pitch, lerped for smoothness) via a `useFrame` callback
-    that layers a small quaternion offset on top of whatever the idle
-    animation already set that frame — it runs after `useAnimations`'
+  `useGLTF` (self-hosted Draco decoder, see below) and plays whichever clip
+  the file ships (currently "Happy Idle" — FBX2glTF always names the
+  exported clip `mixamo.com` regardless of source, so the code just plays
+  `Object.values(actions)[0]`, not a hardcoded display name). No
+  auto-rotate, no full-body hover reaction — the idle clip plus a scoped
+  head-tracking effect (below) are the only motion.
+  - **Head tracking**: the `mixamorigHead` bone (note: no colon — FBX2glTF/
+    gltf-transform strip `mixamorig:Head`'s colon when sanitizing glTF node
+    names; using the colon version here was a real shipped bug where
+    `scene.getObjectByName` silently returned nothing and tracking no-op'd
+    every frame, until a live user report caught it) rotates toward the
+    cursor (±25° yaw, ±12° pitch, lerped for smoothness) via a `useFrame`
+    callback that layers a small quaternion offset on top of whatever the
+    idle animation already set that frame — it runs after `useAnimations`'
     own `useFrame` (registered earlier in the same component), so it never
-    fights the breathing loop. Deliberately scoped to "near the avatar,"
-    not the whole page: R3F's `state.pointer` is normalized to the
-    `<Canvas>` element and isn't clamped when the cursor is outside it, so
-    an `influence` falloff (full strength inside the canvas, fading to 0
-    by ~1.6x its bounds) keeps this a contained character moment rather
-    than tracking the cursor across the whole site — consistent with
+    fights the idle loop. Deliberately scoped to "near the avatar," not the
+    whole page: R3F's `state.pointer` is normalized to the `<Canvas>`
+    element and isn't clamped when the cursor is outside it, so an
+    `influence` falloff (full strength inside the canvas, fading to 0 by
+    ~1.6x its bounds) keeps this a contained character moment rather than
+    tracking the cursor across the whole site — consistent with
     DESIGN.md's "no animation on every hover" restraint elsewhere on the
     page.
 - `CanvasFallback.tsx` — pulsing placeholder box shown while the JS chunk
@@ -50,7 +56,9 @@ below), the whole pipeline was done headlessly instead:
 
 1. **Mixamo** (mixamo.com, free account — driven interactively via
    claude-in-chrome, with the user handling login): character **Remy**,
-   animation **"Breathing Idle"**. Exported as FBX Binary, With Skin
+   animation **"Happy Idle"** (swapped from the original "Breathing Idle"
+   — the user wanted a more playful/cheerful pose than that clip's very
+   subtle, almost-motionless sway). Exported as FBX Binary, With Skin
    (no "In Place" option was offered — idle clips have no root motion to
    cancel out).
 2. **Convert FBX → `.glb`**: `FBX2glTF` (the `fbx2gltf` npm package's
@@ -85,8 +93,10 @@ below), the whole pipeline was done headlessly instead:
 7. Working/source files (`avatar-source.fbx`, unoptimized `avatar-source.glb`)
    live in `public/models/_source/`, which is git-ignored.
 
-Final shipped asset: `public/models/avatar.glb`, **1.6MB** (target was
-≤2MB). `public/avatar-fallback.webp`, 6.3KB.
+Final shipped asset: `public/models/avatar.glb`, **1.44MB** (target was
+≤2MB). `public/avatar-fallback.webp`, 6.6KB — captured from the full
+container div (canvas + background glow), not just the raw canvas, so the
+no-WebGL fallback matches what WebGL users see, including the background.
 
 **Skin tone**: the `Remy_Body_Diffuse` texture (the only texture covering
 exposed skin — clothing/hair/shoes are separate meshes/textures) is tinted

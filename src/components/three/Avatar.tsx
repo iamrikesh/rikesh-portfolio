@@ -6,7 +6,9 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF, useAnimations } from "@react-three/drei";
 
 const MODEL_URL = "/models/avatar.glb";
-const HEAD_BONE_NAME = "mixamorig:Head";
+// Note: no colon — FBX2glTF/gltf-transform strip it from "mixamorig:Head"
+// when sanitizing node names for the glTF node-name spec.
+const HEAD_BONE_NAME = "mixamorigHead";
 const MAX_YAW = MathUtils.degToRad(25);
 const MAX_PITCH = MathUtils.degToRad(12);
 const LOOK_SMOOTHING = 0.08;
@@ -24,7 +26,10 @@ export function Avatar() {
   const lookPitch = useRef(0);
 
   useEffect(() => {
-    const idle = actions["Breathing Idle"] ?? Object.values(actions)[0];
+    // FBX2glTF always names the exported clip "mixamo.com" regardless of
+    // which Mixamo animation it came from, so this just plays whatever
+    // clip the current avatar.glb ships with (currently "Happy Idle").
+    const idle = Object.values(actions)[0];
     idle?.reset().setLoop(LoopRepeat, Infinity).play();
     return () => {
       idle?.stop();
