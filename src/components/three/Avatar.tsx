@@ -66,7 +66,7 @@ export function Avatar() {
     const dist = Math.max(Math.abs(state.pointer.x), Math.abs(state.pointer.y));
     const influence = MathUtils.clamp(1 - (dist - 1) / 0.6, 0, 1);
     const targetYaw = state.pointer.x * MAX_YAW * influence;
-    const targetPitch = state.pointer.y * MAX_PITCH * influence;
+    const targetPitch = -state.pointer.y * MAX_PITCH * influence;
 
     lookYaw.current = MathUtils.lerp(lookYaw.current, targetYaw, LOOK_SMOOTHING);
     lookPitch.current = MathUtils.lerp(lookPitch.current, targetPitch, LOOK_SMOOTHING);

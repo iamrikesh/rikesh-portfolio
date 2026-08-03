@@ -46,13 +46,16 @@ Phase 1's static bundle or SSR output.
     canvas, fading to 0 by ~1.6x its bounds) keeps this a contained
     character moment rather than tracking the cursor across the whole site
     — consistent with DESIGN.md's "no animation on every hover" restraint
-    elsewhere on the page. **Yaw sign**: `targetYaw = state.pointer.x *
-    MAX_YAW * influence` (no negation) — an earlier version negated
-    `pointer.x`, which a live user report caught as inverted (moving the
-    cursor right turned the head left). Don't re-add the negation without
-    re-verifying against a real screenshot comparison; the "obvious" sign
-    from first-principles reasoning about NDC axes was wrong once already
-    in this file (see the camera `rotation` note above too).
+    elsewhere on the page. **Axis signs** (both caught by live user
+    reports, both fixed by flipping the sign, neither derivable correctly
+    from first-principles NDC reasoning alone — same lesson as the camera
+    `rotation` note above): **yaw** is `targetYaw = state.pointer.x *
+    MAX_YAW * influence` (no negation — an earlier version negated
+    `pointer.x`, inverting left/right). **Pitch** is `targetPitch =
+    -state.pointer.y * MAX_PITCH * influence` (negated — without the
+    negation, cursor-down made the head tilt up and vice versa). Don't
+    "simplify" either sign without re-verifying against a real up/down or
+    left/right screenshot comparison first.
 - `CanvasFallback.tsx` — pulsing placeholder box shown while the JS chunk
   loads.
 - `StaticAvatarFallback.tsx` — static image (`public/avatar-fallback.webp`)
