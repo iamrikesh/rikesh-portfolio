@@ -56,6 +56,25 @@ Phase 1's static bundle or SSR output.
     negation, cursor-down made the head tilt up and vice versa). Don't
     "simplify" either sign without re-verifying against a real up/down or
     left/right screenshot comparison first.
+  - **Settle/thinking pose**: when the user scrolls the hero mostly out of
+    view, or parks the cursor well below the canvas, the avatar eases into
+    a forward-lean, head-down "thinking" pose instead of just relaxing back
+    to neutral once look-tracking's `trackInfluence` hits 0. Two triggers
+    feed one `settleAmount` (0→1, smoothed much more slowly than look-track
+    — settling should read as deliberate, not twitchy): `AvatarScene`'s
+    `IntersectionObserver` ramps a `scrollSettleRef` from 0→1 as the hero's
+    `intersectionRatio` drops from 0.6→0.1 (read directly inside `Avatar`'s
+    `useFrame`, not passed as a re-rendering prop), and `Avatar` separately
+    computes `pointerBelow` from `state.pointer.y` going past -1. Whichever
+    is larger wins. The pose itself reuses the same weighted bone chain as
+    look-tracking (`BONE_CHAIN`, now with a second `thinkWeight` per bone,
+    including `mixamorigSpine1` which look-tracking doesn't touch) plus a
+    slower idle `timeScale` while settled — **this is a procedural
+    approximation on the one "Happy Idle" clip**, not a real seated pose:
+    there's no second Mixamo clip for legs/hips to actually sit, so the
+    figure still stands, just leans and tilts down. Look-tracking's
+    influence is multiplied by `(1 - settled)` so the two motions don't
+    fight over the same bones.
 - `CanvasFallback.tsx` — pulsing placeholder box shown while the JS chunk
   loads.
 - `StaticAvatarFallback.tsx` — static image (`public/avatar-fallback.webp`)
@@ -154,7 +173,15 @@ part of step 4 above, before the WebP resize. Re-running the pipeline from
 a different Mixamo character means finding whichever texture(s) actually
 cover skin for that rig — the name won't necessarily be `*_Body_Diffuse`.
 
-**Still deferred, not forgotten:** beyond the skin tone, v1 ships Mixamo's
+**Still deferred, not forgotten:** a real seated/thinking Mixamo clip
+(e.g. "Sitting Idle" or similar) to replace the procedural lean-and-tilt
+approximation described above with an actual sit-down animation, properly
+crossfaded against the standing idle. Needs another Mixamo export pass
+(driven interactively through the Chrome extension, same as the original
+pipeline) — blocked on that connection being available, not on anything in
+this codebase.
+
+Beyond the skin tone, v1 also ships Mixamo's default
 default clothing/hair materials as-is. Restyling those to `DESIGN.md`'s
 warm-editorial palette (recolor to `--color-foreground`/`--color-accent`,
 flat matte shading instead of the current photoreal look) is a follow-up

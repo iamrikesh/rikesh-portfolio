@@ -3,9 +3,9 @@
 import { useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { gsap } from "gsap";
-import { motion } from "motion/react";
 import { profile } from "@/content/profile";
 import { Button } from "@/components/ui/Button";
+import { Logo } from "@/components/ui/Logo";
 import { CanvasFallback } from "@/components/three/CanvasFallback";
 
 const AvatarScene = dynamic(
@@ -14,6 +14,7 @@ const AvatarScene = dynamic(
 );
 
 export function Hero() {
+  const logoRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLHeadingElement>(null);
   const taglineRef = useRef<HTMLParagraphElement>(null);
   const ctaRef = useRef<HTMLDivElement>(null);
@@ -22,7 +23,8 @@ export function Hero() {
   useEffect(() => {
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
-      tl.from(nameRef.current, { opacity: 0, y: 24, duration: 0.7 })
+      tl.from(logoRef.current, { opacity: 0, scale: 0.6, duration: 0.5 })
+        .from(nameRef.current, { opacity: 0, y: 24, duration: 0.7 }, "-=0.25")
         .from(taglineRef.current, { opacity: 0, y: 16, duration: 0.6 }, "-=0.35")
         .from(
           ctaRef.current ? ctaRef.current.children : [],
@@ -37,18 +39,14 @@ export function Hero() {
   return (
     <section className="mx-auto grid min-h-[80vh] max-w-5xl grid-cols-1 items-center gap-8 px-6 py-24 lg:grid-cols-2">
       <div className="flex flex-col justify-center">
+        <div ref={logoRef} className="mb-5">
+          <Logo name={profile.name} size="lg" />
+        </div>
         <h1
           ref={nameRef}
           className="font-display text-5xl font-medium text-foreground sm:text-6xl"
         >
-          {profile.name}{" "}
-          <motion.span
-            className="inline-block"
-            animate={{ rotate: [0, 14, -8, 14, -4, 0] }}
-            transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 3, ease: "easeInOut" }}
-          >
-            👋
-          </motion.span>
+          {profile.name}
         </h1>
         <p ref={taglineRef} className="mt-4 max-w-xl text-lg text-muted">
           {profile.tagline}
