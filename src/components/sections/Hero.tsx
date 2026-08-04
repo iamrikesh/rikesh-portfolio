@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { gsap } from "gsap";
+import { motion } from "motion/react";
 import { profile } from "@/content/profile";
 import { Button } from "@/components/ui/Button";
 import { CanvasFallback } from "@/components/three/CanvasFallback";
@@ -40,7 +41,14 @@ export function Hero() {
           ref={nameRef}
           className="font-display text-5xl font-medium text-foreground sm:text-6xl"
         >
-          {profile.name}
+          {profile.name}{" "}
+          <motion.span
+            className="inline-block"
+            animate={{ rotate: [0, 14, -8, 14, -4, 0] }}
+            transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 3, ease: "easeInOut" }}
+          >
+            👋
+          </motion.span>
         </h1>
         <p ref={taglineRef} className="mt-4 max-w-xl text-lg text-muted">
           {profile.tagline}

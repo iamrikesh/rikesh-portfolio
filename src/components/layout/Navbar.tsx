@@ -17,8 +17,12 @@ export function Navbar() {
         <ul className="hidden gap-6 text-sm text-muted sm:flex">
           {links.map((link) => (
             <li key={link.href}>
-              <a href={link.href} className="transition-colors hover:text-foreground">
+              <a
+                href={link.href}
+                className="group relative inline-block transition-colors hover:text-foreground"
+              >
                 {link.label}
+                <span className="absolute -bottom-1 left-0 h-px w-full origin-left scale-x-0 bg-accent transition-transform duration-300 ease-[cubic-bezier(.34,1.56,.64,1)] group-hover:scale-x-100" />
               </a>
             </li>
           ))}
