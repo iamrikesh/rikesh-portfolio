@@ -20,10 +20,11 @@ Phase 1's static bundle or SSR output.
   the file ships (currently "Happy Idle" at Mixamo's default 50/50
   Overdrive/Character Arm-Space — see the pipeline note on why *not*
   amplified — FBX2glTF always names the exported clip `mixamo.com`
-  regardless of source, so the code just plays `Object.values(actions)[0]`,
-  not a hardcoded display name). No auto-rotate, no full-body hover
-  reaction — the idle clip plus a scoped look-tracking effect (below) are
-  the only motion.
+  regardless of source, so the code renames the idle clip to `"Idle"` at
+  runtime — see below for why that rename has to happen synchronously
+  during render, not in a `useEffect`). No auto-rotate; motion is the idle
+  loop, a scoped look-tracking effect, and the lying-down/getting-up state
+  machine, all described below.
   - **Look tracking**: NOT head-only. A weighted chain —
     `mixamorigSpine2` (0.15), `mixamorigNeck` (0.35), `mixamorigHead` (1.0)
     (no colons — FBX2glTF/gltf-transform strip `mixamorig:X`'s colon when
@@ -56,25 +57,63 @@ Phase 1's static bundle or SSR output.
     negation, cursor-down made the head tilt up and vice versa). Don't
     "simplify" either sign without re-verifying against a real up/down or
     left/right screenshot comparison first.
-  - **Settle/thinking pose**: when the user scrolls the hero mostly out of
-    view, or parks the cursor well below the canvas, the avatar eases into
-    a forward-lean, head-down "thinking" pose instead of just relaxing back
-    to neutral once look-tracking's `trackInfluence` hits 0. Two triggers
-    feed one `settleAmount` (0→1, smoothed much more slowly than look-track
-    — settling should read as deliberate, not twitchy): `AvatarScene`'s
-    `IntersectionObserver` ramps a `scrollSettleRef` from 0→1 as the hero's
-    `intersectionRatio` drops from 0.6→0.1 (read directly inside `Avatar`'s
-    `useFrame`, not passed as a re-rendering prop), and `Avatar` separately
-    computes `pointerBelow` from `state.pointer.y` going past -1. Whichever
-    is larger wins. The pose itself reuses the same weighted bone chain as
-    look-tracking (`BONE_CHAIN`, now with a second `thinkWeight` per bone,
-    including `mixamorigSpine1` which look-tracking doesn't touch) plus a
-    slower idle `timeScale` while settled — **this is a procedural
-    approximation on the one "Happy Idle" clip**, not a real seated pose:
-    there's no second Mixamo clip for legs/hips to actually sit, so the
-    figure still stands, just leans and tilts down. Look-tracking's
-    influence is multiplied by `(1 - settled)` so the two motions don't
-    fight over the same bones.
+  - **Clip renaming gotcha**: `Avatar.tsx` now loads four separate `.glb`
+    files (idle plus three lying-related clips, see pipeline below) and
+    combines their `animations` arrays into one `useAnimations()` call, so
+    each clip needs a unique name — `drei`'s `useAnimations` builds its
+    `actions` object keyed by `clip.name` once, synchronously, during that
+    call. The three lying clips were already renamed on disk by the
+    pipeline script; the idle clip (still `"mixamo.com"` from FBX2glTF) is
+    renamed to `"Idle"` inline in the component body, *not* inside a
+    `useEffect` — a `useEffect` runs after `useAnimations` has already built
+    its (now-stale-keyed) `actions` map, so `actions.Idle` would silently be
+    `undefined` forever. Caught by testing in the browser (T-pose, no
+    errors) rather than by any type error, since `actions` is an untyped
+    string-keyed record.
+  - **Eye tracking**: `mixamorigRightEye`/`mixamorigLeftEye` are in
+    `BONE_CHAIN` too, at a slightly larger weight (1.15) than the head
+    (1.0) — eyes lead the look-tracking chain the way they would for a real
+    "look at something" motion. This is deliberate compensation for a real
+    rig limit, not just polish: the model has **no blendshapes and no
+    jaw/eyebrow/mouth bones at all** (checked directly against the glTF —
+    `avatar.glb`'s mesh primitives have no `TARGETS`/morph attributes, and
+    the only face-adjacent joints in the skeleton are the eyes), so literal
+    facial expression is off the table without building custom blendshapes
+    in Blender. Expressive eye movement is the closest substitute available.
+  - **Alert lean**: when the cursor is very close to the avatar (`dist <
+    0.32`, tighter than look-tracking's own falloff), the upper spine
+    (`mixamorigSpine1`/`Spine2`, via a second per-bone `alertLeanWeight` in
+    `BONE_CHAIN`) leans forward a few degrees and look-tracking's yaw/pitch
+    gain increases ~30% — deliberately *not* applied to the head/neck, since
+    tilting those down too reads as "sad," not "attentive." Idle `timeScale`
+    also nudges up slightly (up to 1.15×) for a touch more energy. Purely
+    procedural, no extra Mixamo asset needed — `alertAmount` is a smoothed
+    0→1 like the rest of this component's blends (`ALERT_SMOOTHING`, slower
+    than look-tracking so it doesn't flicker at the boundary).
+  - **Lying down / getting up**: unlike the alert lean, this *is* real
+    mocap, not a procedural approximation — see the pipeline section below
+    for how the three extra clips were sourced. `Avatar.tsx` runs a small
+    state machine (`Stage = "idle" | "lyingDown" | "prone" | "gettingUp"`)
+    driven by one `wantsDownAmount` signal that's the max of two inputs:
+    `pointerBelow` (from `state.pointer.y` dropping below the canvas, R3F's
+    pointer isn't clamped when the cursor leaves the `<Canvas>` element) and
+    `scrollSettle` (from `AvatarScene`'s `IntersectionObserver`, ramping 0→1
+    as the hero's `intersectionRatio` drops from 0.6→0.1, read directly in
+    `useFrame` rather than passed as a re-rendering prop). Hysteresis
+    (`DOWN_ENTER_THRESHOLD = 0.6`, `DOWN_EXIT_THRESHOLD = 0.3`) keeps it
+    from flickering at the boundary. `idle ↔ lyingDown ↔ prone ↔ gettingUp`
+    crossfades via `AnimationAction.fadeIn`/`fadeOut`; the two one-shot legs
+    (`lyingDown`, `gettingUp`) are `LoopOnce` + `clampWhenFinished`, and the
+    mixer's `"finished"` event (not a timer) triggers the next crossfade so
+    it's exact regardless of clip length. Look-tracking and the alert lean
+    are skipped entirely outside `"idle"` — the lying clips animate the
+    whole body themselves, and layering a head/spine offset on top would
+    fight the mocap. **Framing**: the camera in `AvatarScene.tsx` is tuned
+    for a standing figure (mass at hip height); a prone body's mass is near
+    ground level and would mostly fall out of the bottom of frame under the
+    same fixed camera, so `Avatar.tsx` lerps the whole model's Y position up
+    by `LYING_Y_OFFSET` (0.55) while not `"idle"`, recentering it without
+    needing a second camera rig for one pose.
 - `CanvasFallback.tsx` — pulsing placeholder box shown while the JS chunk
   loads.
 - `StaticAvatarFallback.tsx` — static image (`public/avatar-fallback.webp`)
@@ -166,23 +205,83 @@ with a larger inherent secondary-motion range (check with the
 `@gltf-transform/core`, don't eyeball it in the preview pane) or manual
 keyframe work in Blender.
 
-**Skin tone**: the `Remy_Body_Diffuse` texture (the only texture covering
-exposed skin — clothing/hair/shoes are separate meshes/textures) is tinted
-to a light-to-medium brown/tan (`sharp().tint({r:205,g:160,b:122})`) as
-part of step 4 above, before the WebP resize. Re-running the pipeline from
-a different Mixamo character means finding whichever texture(s) actually
-cover skin for that rig — the name won't necessarily be `*_Body_Diffuse`.
+### Lying-down animation pipeline
 
-**Still deferred, not forgotten:** a real seated/thinking Mixamo clip
-(e.g. "Sitting Idle" or similar) to replace the procedural lean-and-tilt
-approximation described above with an actual sit-down animation, properly
-crossfaded against the standing idle. Needs another Mixamo export pass
-(driven interactively through the Chrome extension, same as the original
-pipeline) — blocked on that connection being available, not on anything in
-this codebase.
+Three more clips, sourced the same way as the base idle (Mixamo, character
+**Remy**, driven interactively via claude-in-chrome with the user handling
+login) but exported **Without Skin** this time — the character mesh is
+already shipped in `avatar.glb`; re-downloading it With Skin per clip would
+just bloat file size for data that's thrown away. "Without Skin" exports
+skeleton + animation only, no mesh/materials, and are much smaller (120-175KB
+each vs. megabytes with skin):
 
-Beyond the skin tone, v1 also ships Mixamo's default
-default clothing/hair materials as-is. Restyling those to `DESIGN.md`'s
+- **"Lying Down"** → `avatar-lying-down.glb`: the standing→prone transition.
+- **"Prone Idle"** → `avatar-prone-idle.glb`: the sustained loop once down.
+- **"Getting Up"** → `avatar-getting-up.glb`: the prone→standing transition
+  back. (Mixamo also has a "Standing Up" clip that looked like a near-duplicate
+  in the thumbnail; "Getting Up" was picked and "Standing Up" wasn't
+  downloaded, to avoid downloading a clip that wasn't going to be used.)
+
+All default sliders, all default Mixamo naming — none of these needed the
+Overdrive-tuning trial-and-error the base idle did.
+
+Pipeline, run locally (`@gltf-transform/core`, `@gltf-transform/extensions`,
+`draco3d`, and `fbx2gltf` installed with `npm install --no-save` for this —
+they aren't kept as real dependencies, matching how the original pipeline
+wasn't either):
+
+1. **`FBX2glTF --binary`** on each downloaded FBX → a raw `.glb` per clip
+   (kept in `public/models/_source/anims/`, git-ignored).
+2. **Rescale root motion**: the raw export is at Mixamo's ~2x raw scale, same
+   as the original pipeline's problem — but since these are animation-only
+   (no mesh/skin to bake a scale correction into), the fix here is narrower:
+   find the `mixamorigHips` translation channel (the only bone with
+   meaningful translation keyframes on a standard Mixamo humanoid rig —
+   everything else only has rotation, which is scale-invariant) and multiply
+   its keyframe values by the same `0.4624` factor used for the main rig.
+   Skipping this would make root motion (hip height changes, the actual
+   "going down to the ground" motion) roughly 2x too large relative to the
+   already-corrected standing skeleton.
+3. **Rename the clip**: each file only ever holds one `AnimationClip` (still
+   named `"mixamo.com"` post-conversion, per usual), renamed at this same
+   step to `"LyingDown"` / `"ProneIdle"` / `"GettingUp"` so they don't
+   collide when combined with the idle clip at runtime (see the "Clip
+   renaming gotcha" note above).
+4. Both scale-fix and rename done via one `@gltf-transform/core` script
+   (`NodeIO` + `draco3d` registered for read, since the *main* `avatar.glb`
+   these are eventually played against is Draco-compressed — though the
+   anim-only files themselves don't need Draco, reading needs the decoder
+   registered regardless whenever `avatar.glb` is touched in the same kind
+   of script).
+
+**Node name mismatch, resolved by not worrying about it**: the raw FBX2glTF
+output for both these clips and the original avatar keeps colons in bone
+names (`mixamorig:Hips`), confirmed by inspecting `avatar-source-happy-default.glb`
+directly — but `avatar.glb` as shipped, and these new files as shipped, both
+still have colons when inspected with `gltf-transform`'s Node.js reader too.
+The no-colon names (`mixamorigHips`) that `Avatar.tsx`'s `BONE_CHAIN` and
+this pipeline's Hips-track lookup both use only exist **after** three.js's
+`GLTFLoader` parses the file in the browser (its `PropertyBinding` name
+sanitization strips reserved path characters, colon included) — so as long
+as every file goes through that same loader at runtime, the names line up
+consistently even though the on-disk glTF JSON doesn't match the code. Don't
+"fix" this by renaming nodes in the pipeline script; it isn't broken.
+
+**Skin tone**: shipped **untinted** — the default Remy skin, matching what
+Mixamo's own preview shows. (v1 initially tinted `Remy_Body_Diffuse` to a
+brown/tan via `sharp().tint()`; a later live user report asked for the fair
+default back.) Fixed by pulling the raw `Remy_Body_Diffuse.png` straight out
+of `public/models/_source/avatar-source-happy-default.glb` — the untouched
+pre-tint export, kept from the original pipeline run — resizing/WebP'ing it
+the same way as step 4 above (1024px, `sharp`), and swapping it into the
+shipped `avatar.glb`'s `Body` material texture in place, via
+`@gltf-transform/core`. No new Mixamo trip needed for this one. If that
+source file is ever deleted, the only way back is re-exporting Remy from
+Mixamo again (Without Skin won't help here — this needs the textures, which
+only come with a skinned export).
+
+Beyond the skin tone, v1 also ships Mixamo's default clothing/hair materials
+as-is. Restyling those to `DESIGN.md`'s
 warm-editorial palette (recolor to `--color-foreground`/`--color-accent`,
 flat matte shading instead of the current photoreal look) is a follow-up
 pass — see the plan doc for this phase. Whoever does that pass will need
