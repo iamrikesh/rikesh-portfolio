@@ -68,7 +68,7 @@ export function AvatarScene() {
         className="absolute inset-[6%] -z-10 rounded-full bg-accent/15 blur-2xl"
       />
       <AvatarErrorBoundary>
-        <Canvas
+        <Canvas fallback={<StaticAvatarFallback />}
           dpr={[1, 1.5]}
           // Model is baked to a 1.75m standing height with feet at y≈0
           // (see README's asset pipeline) — camera sits at mid-height,

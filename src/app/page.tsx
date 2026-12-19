@@ -1,3 +1,4 @@
+import { Valley } from "@/components/sections/Valley";
 import { Hero } from "@/components/sections/Hero";
 import { About } from "@/components/sections/About";
 import { Projects } from "@/components/sections/Projects";
@@ -6,8 +7,9 @@ import { Contact } from "@/components/sections/Contact";
 
 export default function Home() {
   return (
-    <main className="flex-1">
+    <main id="main" className="flex-1">
       <Hero />
+      <Valley />
       <About />
       <Projects />
       <Skills />
