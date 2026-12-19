@@ -1,0 +1,288 @@
+.walk {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100dvh;
+  background: #152524;
+  color: #fff;
+  overflow: hidden;
+  overscroll-behavior: none;
+  font-family: var(--font-work-sans);
+}
+.walk-canvas,
+.walk-ui,
+.walk-overlay {
+  position: absolute;
+  inset: 0;
+}
+.walk-canvas {
+  touch-action: none;
+  cursor: grab;
+}
+.walk-canvas:active {
+  cursor: grabbing;
+}
+.walk-ui {
+  pointer-events: none;
+  background: linear-gradient(
+    #0e191f60,
+    transparent 20%,
+    transparent 73%,
+    #0e191fa6
+  );
+}
+.walk button,
+.walk select,
+.walk-help,
+.joystick,
+.walk-card {
+  pointer-events: auto;
+}
+.walk button,
+.walk select {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px;
+  border-radius: 25px;
+  background: #182a2ef2;
+  color: white;
+  font-weight: 500;
+  cursor: pointer;
+  font-size: 14px;
+}
+.walk button:hover,
+.walk select:hover {
+  background: #354d4b;
+}
+.walk :focus-visible {
+  outline: 3px solid #ffa844;
+  outline-offset: 3px;
+}
+.walk header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.walk-ui header {
+  padding: max(20px, env(safe-area-inset-top)) 3vw;
+  max-width: 1600px;
+  margin: auto;
+}
+.walk-ui strong {
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 500;
+  text-shadow: 0 2px 6px #18232f;
+  padding-left: 8px;
+}
+.walk select {
+  margin-left: auto;
+  width: 125px;
+}
+.walk-ui footer,
+.walk-help,
+.walk-card {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.walk-ui footer {
+  bottom: max(3.5%, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+.walk .primary {
+  background: #ffe4a7;
+  color: #24201c;
+  min-height: 48px;
+  padding: 0 21px;
+  font-weight: 600;
+}
+.walk .primary:hover {
+  background: #ffce71;
+}
+.walk kbd {
+  border: 1px solid #7053317a;
+  padding: 2px 6px;
+  border-radius: 6px;
+  margin-right: 7px;
+}
+.walk small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.walk-ui small {
+  text-shadow: 0 2px 4px #000;
+}
+.aim {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 4px black;
+}
+.joystick,
+.turn-back {
+  position: absolute;
+  bottom: 6%;
+}
+.joystick {
+  width: 118px;
+  aspect-ratio: 1;
+  left: 4%;
+  touch-action: none;
+  border: 1px solid #ffffff96;
+  border-radius: 50%;
+  background: #10232459;
+  display: grid;
+  place-items: center;
+  cursor: move;
+}
+.joystick span {
+  background: #fff6dcea;
+  border-radius: 50%;
+  width: 40%;
+  aspect-ratio: 1;
+  transform: var(--move);
+  pointer-events: none;
+}
+.turn-back {
+  right: 4%;
+}
+.walk-help {
+  top: 16%;
+  background: #132629ed;
+  color: #fff;
+  padding: 24px;
+  max-width: 460px;
+  width: 90%;
+  border-radius: 16px;
+  z-index: 3;
+}
+.walk-help p {
+  margin-bottom: 15px;
+  line-height: 1.6;
+}
+.walk-overlay {
+  background: #0c202697;
+  backdrop-filter: blur(5px);
+}
+.walk-card {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-height: 92dvh;
+  overflow: auto;
+  width: min(92%, 490px);
+  padding: 26px;
+  background: #fffaf0;
+  color: #202b29;
+  text-align: left;
+  border-radius: 20px;
+}
+.walk-card header,
+.walk-row {
+  justify-content: space-between;
+}
+.walk-card h2 {
+  font: 500 30px var(--font-display);
+}
+.walk-label {
+  color: #625c53;
+  font-size: 13px;
+  margin: 12px 0 22px;
+}
+.walk-card h3 {
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+.walk-row {
+  border-top: 1px solid #dad3c7;
+  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.walk-row button {
+  margin-right: 3px;
+}
+.walk-row button[aria-pressed="true"] {
+  background: #22694d;
+}
+.walk-card .primary {
+  width: 100%;
+  background: #184839;
+  color: #fff;
+  margin-top: 16px;
+}
+.walk-card .primary:hover {
+  background: #306850;
+}
+.walk-card button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.walk-card [role="status"] {
+  color: #255847;
+  padding: 10px 0;
+  min-height: 44px;
+}
+.walk-card small {
+  color: #605b53;
+}
+@media (max-width: 700px), (max-height: 520px) {
+  .walk-ui header {
+    gap: 6px;
+    padding: 12px;
+  }
+  .walk-ui strong {
+    font-size: 18px;
+    position: absolute;
+    left: 12px;
+    top: 65px;
+    background: #102324b3;
+    border-radius: 6px;
+    padding: 4px 10px;
+  }
+  .walk-ui footer {
+    bottom: 8%;
+    width: 48%;
+  }
+  .walk-ui footer small,
+  .walk-ui kbd {
+    display: none;
+  }
+  .walk-ui button,
+  .walk-ui .primary {
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+  .joystick {
+    width: clamp(76px, 22vw, 105px);
+    left: 2%;
+  }
+  .walk .turn-back {
+    max-width: 72px;
+    right: 2%;
+    bottom: 7%;
+  }
+  .walk-card {
+    padding: 18px;
+  }
+  .walk-card h2 {
+    font-size: 24px;
+  }
+  .walk-help {
+    top: 11%;
+    max-height: 80%;
+    overflow: auto;
+  }
+}

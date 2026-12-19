@@ -1,10 +1,19 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type { mount, Options } from "../valley/viewer";
 import "./valley.css";
 
+const Walk = dynamic(() => import("../walk/Walk"), {
+  ssr: false,
+  loading: () => (
+    <div role="status" className="walk-loading">
+      Opening the valley…
+    </div>
+  ),
+});
 const places = [
   {
     name: "The fields",
@@ -33,6 +42,7 @@ const defaults: Options = {
   turn: 0,
 };
 export function Valley() {
+  const [walking, setWalking] = useState(false);
   const [view, setView] = useState(defaults);
   const [status, setStatus] = useState<"loading" | "ready" | "static">(
     "loading",
@@ -87,8 +97,8 @@ export function Valley() {
     };
   }, []);
   useEffect(() => {
-    viewer.current?.update(view);
-  }, [view, status]);
+    viewer.current?.update(walking ? { ...view, paused: true } : view);
+  }, [view, status, walking]);
   const ready = status === "ready";
   const place = view.selected === null ? null : places[view.selected];
   function visit(selected: number | null) {
@@ -110,15 +120,31 @@ export function Valley() {
       aria-label="Explore the valley"
       className="valley mx-auto max-w-6xl"
       onKeyDown={(e) => {
-        if (e.key === "Escape") visit(null);
+        if (!walking && e.key === "Escape") visit(null);
       }}
     >
+      {walking && (
+        <Walk
+          initial={view.selected ?? 1}
+          dusk={view.dusk}
+          exit={() => setWalking(false)}
+        />
+      )}
       <div className="valley-tools">
         <h2 className="font-display text-2xl font-medium">
           Explore the valley
         </h2>
         {ready && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              className="enter-walk"
+              onClick={() => {
+                setTour(false);
+                setWalking(true);
+              }}
+            >
+              {place ? "Walk here" : "Walk the valley"} ↗
+            </button>
             <button
               onClick={() => {
                 if (tour) {
@@ -226,7 +252,7 @@ export function Valley() {
         ) : (
           <p className="text-sm text-muted">
             {ready
-              ? "Drag to look around or tap a building to read its story."
+              ? "Choose Walk the valley to step inside the buildings, or tap a marker for its story."
               : "Choose a place to read its story."}
           </p>
         )}

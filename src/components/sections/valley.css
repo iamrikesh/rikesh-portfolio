@@ -169,3 +169,22 @@
     display: none;
   }
 }
+.valley-tools .enter-walk {
+  background: var(--foreground);
+  color: var(--background);
+  padding: 0 18px;
+  border-radius: 28px;
+}
+.valley-tools .enter-walk:hover {
+  color: var(--background);
+  background: var(--accent);
+}
+.walk-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  background: #172621;
+  color: #fff;
+}
