@@ -271,11 +271,13 @@ html:has(.study[open]) {
   border: none;
 }
 .rail > div {
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 6.25% repeat(7, minmax(0, 1fr)) 6.25%;
 }
 .rail button {
   position: relative;
-  width: 0;
+  width: 100%;
+  min-width: 0;
   display: grid;
   justify-content: center;
   white-space: nowrap;
@@ -291,7 +293,7 @@ html:has(.study[open]) {
 .rail button:after {
   content: "";
   position: absolute;
-  inset: 0 -3.5vw -8px;
+  inset: 0 0 -8px;
 }
 .rail button:is(:hover, [aria-current]) {
   opacity: 1;
@@ -491,7 +493,7 @@ html:has(.plain) {
     display: none;
   }
   .rail button:after {
-    inset: 0 -5vw -12px;
+    inset: 0 0 -12px;
   }
   .rail input::-webkit-slider-thumb {
     width: 15px;
