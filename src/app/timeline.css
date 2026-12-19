@@ -416,8 +416,8 @@ html:has(.plain) {
     display: none;
   }
   .sides {
-    top: 55%;
-    bottom: calc(52px + 3svh);
+    top: 56%;
+    bottom: calc(66px + 3svh);
     display: block;
     overflow: auto;
     pointer-events: auto;
@@ -480,6 +480,13 @@ html:has(.plain) {
     bottom: max(1.6svh, env(safe-area-inset-bottom));
     font-size: 10px;
   }
+  .rail span {
+    font-size: 0;
+  }
+  .rail span:after {
+    content: attr(data-short);
+    font-size: 10px;
+  }
   .rail b {
     display: none;
   }
@@ -532,4 +539,38 @@ html:has(.plain) {
     animation: none !important;
     transition: none !important;
   }
+}
+
+@media (max-height: 710px) and (orientation: portrait) {
+  .story p {
+    font-size: 13px;
+    line-height: 1.28;
+  }
+  .sides:has(.intro) {
+    align-items: safe end;
+  }
+  .intro h2 {
+    font-size: 1.15em;
+  }
+  .bar,
+  .mono {
+    font-size: 11px;
+  }
+  .intro .start {
+    gap: 8px;
+  }
+  .start button {
+    padding: 0 14px;
+  }
+}
+@media (max-width: 355px) {
+  .rail span:after {
+    font-size: 9px;
+  }
+}
+.rail button:focus-visible {
+  outline: none;
+}
+.rail button:focus-visible span {
+  outline: 2px solid #ff7800;
 }

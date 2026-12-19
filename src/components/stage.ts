@@ -34,9 +34,9 @@ export function stage(canvas: HTMLCanvasElement, read: () => number) {
     dpr = Math.min(2, devicePixelRatio, 2400 / Math.max(w, h));
     canvas.width = w * dpr;
     canvas.height = h * dpr;
-    mobile = w <= 800 && h > w * 0.85;
+    mobile = w <= 800 && h >= w * 0.85;
     cx = w * 0.5;
-    cy = h * (mobile ? 0.27 : 0.41);
+    cy = h * (mobile ? 0.264 : 0.41);
     scale = mobile
       ? Math.min(0.46 * w, 0.185 * h)
       : Math.min(0.251 * h, 0.165 * w);
@@ -124,12 +124,12 @@ export function stage(canvas: HTMLCanvasElement, read: () => number) {
       gy,
       Math.max(w * 0.56, h * 0.59),
     );
-    fade.addColorStop(0, "transparent");
+    fade.addColorStop(0, light ? "#f4f4ef00" : "#0c0c0c00");
     fade.addColorStop(1, light ? "#f4f4ef" : "#0c0c0c");
     ctx.fillStyle = fade;
     ctx.fillRect(0, 0, w, h);
     const radius = r * (1 + 0.11 * Math.sin(t * Math.PI)),
-      base = h * (mobile ? 0.487 : 0.682),
+      base = h * (mobile ? 0.475 : 0.682),
       ry = mobile ? h * 0.043 : radius * 0.19;
     function oval(y: number, sz: number, color: string) {
       ctx.beginPath();
@@ -169,6 +169,7 @@ export function stage(canvas: HTMLCanvasElement, read: () => number) {
         mid = size / 2,
         unit = scale * dpr * (portrait ? 1 : 0.82);
       buffer.fill(0);
+      const area = (unit * unit) / 34000;
       const color = light ? 0xee101010 : 0xeef5f5f1;
       for (let j = 0; j < data.length; j += 4) {
         const x = data[j],
@@ -181,12 +182,17 @@ export function stage(canvas: HTMLCanvasElement, read: () => number) {
         const b = Math.floor(mid + project * (y * u + depth * v + y * scatter));
         if (a < 1 || a >= size - 1 || b < 1 || b >= size - 1) continue;
         const p = b * size + a,
-          col = data[j + 3] ? 0xff0076ff : color;
+          col = portrait
+            ? (-data[j + 3] << 24) | 0xf5f5f1
+            : data[j + 3]
+              ? 0xff0076ff
+              : color;
+        if (area < 1 && (j % 101) / 101 > area) continue;
         buffer[p] = col;
-        if (dpr >= 1.4 || unit > 235 || j % 12 === 0) {
+        if (area > 1 && (j % 97) / 97 < (area - 1) / 2) {
           buffer[p + 1] = col;
           buffer[p + size] = col;
-          if (dpr > 1.6) buffer[p + size + 1] = col;
+          if (area > 3) buffer[p + size + 1] = col;
         }
       }
       dc.putImageData(layer, 0, 0);
@@ -202,12 +208,12 @@ export function stage(canvas: HTMLCanvasElement, read: () => number) {
     }
     const title = item.title;
     ctx.font = "800 110px 'Barlow Condensed',Impact,sans-serif";
-    const widths = [...title].map((ch) => ctx.measureText(ch).width + 3);
+    const widths = [...title].map((ch) => ctx.measureText(ch).width + 10);
     const total = widths.reduce((a, b) => a + b, 0),
       maxWidth = mobile ? Math.min(w * 0.84, h * 0.68) : r * 1.48;
     const arc = mobile ? 0.57 : 0.81,
       sz = Math.min(
-        (mobile ? h * 0.071 : h * 0.157) / 110,
+        (mobile ? h * 0.076 : h * 0.162) / 110,
         (maxWidth * 1.17) / total,
       );
     const arcRadius = Math.min(radius * 0.91, maxWidth / (2 * Math.sin(arc)));
@@ -235,7 +241,7 @@ export function stage(canvas: HTMLCanvasElement, read: () => number) {
         0,
         0,
       );
-      for (let d = 23; d >= 0; d--) {
+      for (let d = 16; d >= 0; d--) {
         ctx.fillStyle = d ? (light ? "#535350" : "#969692") : ink;
         ctx.fillText(title[j], -Math.tan(a) * d, -d * 0.34);
       }
@@ -257,10 +263,7 @@ export function stage(canvas: HTMLCanvasElement, read: () => number) {
         ctx.rotate(Math.sin(age + j) * 0.13);
         const size = (mobile ? 9 : 12) * (1 + 0.13 * Math.sin(a)) * (1 - out);
         ctx.scale(size / 12, size / 12);
-        ctx.font = "600 12px var(--font-jetbrains-mono), monospace".replace(
-          "var(--font-jetbrains-mono)",
-          "monospace",
-        );
+        ctx.font = "600 12px monospace";
         const width = ctx.measureText(item.chips[j]).width + 24;
         ctx.fillStyle = ink;
         ctx.fillRect(-width / 2, -12, width, 24);

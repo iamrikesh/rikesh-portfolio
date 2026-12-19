@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { profile } from "@/content/profile";
 import { stops } from "@/content/timeline";
 import { stage } from "@/components/stage";
@@ -226,7 +227,21 @@ export default function Home() {
                 aria-label={s.date + " " + s.label}
                 aria-current={active === j ? "step" : undefined}
               >
-                <span>
+                <span
+                  data-short={
+                    [
+                      "Hi",
+                      "16–18",
+                      "19–25",
+                      "2024",
+                      "2025",
+                      "Dec",
+                      "Today",
+                      "Build",
+                      "Now",
+                    ][j]
+                  }
+                >
                   {s.date.replace("Dec ", "").replace("Ongoing", "Build")}
                 </span>
                 <b>{s.label}</b>
@@ -254,18 +269,30 @@ export default function Home() {
             </header>
             <article key={item.name}>
               <h2>{item.name}</h2>
-              <div className="plate" aria-hidden="true">
-                <div>
-                  {item.name
-                    .split(" ")
-                    .map((w) => w[0])
-                    .join("")
-                    .slice(0, 4)}
+              {item.name === "Interactive portrait" ? (
+                <Image
+                  src="/rikesh.webp"
+                  width={960}
+                  height={960}
+                  alt="Original portrait of Rikesh Puri"
+                  className="w-full max-h-[44vh] object-cover object-[50%_36%]"
+                />
+              ) : (
+                <div className="plate" aria-hidden="true">
+                  <div>
+                    {item.name
+                      .split(" ")
+                      .map((w) =>
+                        w.length > 2 && w === w.toUpperCase() ? w : w[0],
+                      )
+                      .join("")
+                      .slice(0, 4)}
+                  </div>
+                  <span>
+                    {stop.title} / 0{study + 1}
+                  </span>
                 </div>
-                <span>
-                  {stop.title} / 0{study + 1}
-                </span>
-              </div>
+              )}
               <div className="spec">
                 <span>{stop.role}</span>
                 <span>{item.stack}</span>

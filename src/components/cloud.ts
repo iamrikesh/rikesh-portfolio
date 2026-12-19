@@ -100,18 +100,34 @@ export function cloud(index: number, photo: HTMLImageElement) {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 960;
     const ctx = canvas.getContext("2d")!;
-    ctx.drawImage(photo, 0, 0, 960, 960);
-    const data = ctx.getImageData(0, 0, 960, 960).data;
+
     const mask = new Path2D(
       "M48 959 L96 708 Q98 695 118 692 L321 600 L361 541 L338 480 Q246 483 255 407 Q218 375 250 308 Q242 271 287 245 Q300 196 360 180 Q409 140 479 154 Q540 127 592 170 Q690 194 657 261 L624 302 L636 349 L625 390 Q659 447 635 464 L634 503 L620 537 Q627 592 571 594 L782 668 Q840 681 842 695 L907 960 Z",
     );
-    for (let i = 0; i < 145000; i++) {
+    ctx.clip(mask);
+    ctx.drawImage(photo, 0, 0, 960, 960);
+    const data = ctx.getImageData(0, 0, 960, 960).data;
+    for (let i = 0; i < 235000; i++) {
       const u = rand() * 960,
         v = 135 + rand() * 825;
-      if (!ctx.isPointInPath(mask, u, v)) continue;
+      if (!data[4 * (Math.floor(v) * 960 + Math.floor(u)) + 3]) continue;
       const n = 4 * (Math.floor(v) * 960 + Math.floor(u)),
         l = (data[n] * 0.3 + data[n + 1] * 0.59 + data[n + 2] * 0.11) / 255;
-      if (rand() > 0.065 + Math.pow(l, 1.32) * 0.94) continue;
+      // Boost local contrast around the eyes, jaw and lapels before sampling.
+      const neighbor =
+        (data[n - 64] +
+          data[n + 64] +
+          (data[n - 61440] ?? data[n]) +
+          (data[n + 61440] ?? data[n])) /
+        1020;
+      const tone = Math.max(
+        0,
+        Math.min(
+          1,
+          (l - 0.29) * 1.9 + 0.28 + (data[n] / 255 - neighbor) * 0.85,
+        ),
+      );
+      if (rand() > 0.038 + tone * 0.84) continue;
       const x = (u - 480) / 425,
         y = (v - 553) / 425;
       const face = Math.sqrt(
@@ -126,7 +142,8 @@ export function cloud(index: number, photo: HTMLImageElement) {
           0.16 * nose +
           0.23 * shoulder * Math.min(1, Math.max(0, (v - 490) / 168)) +
           0.06 * l +
-          rand() * 0.035,
+          rand() * 0.023,
+        -Math.round(105 + 150 * tone),
       );
     }
   } else if (index === 1) {
