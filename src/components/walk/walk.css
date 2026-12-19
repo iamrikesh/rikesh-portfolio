@@ -286,3 +286,76 @@
     overflow: auto;
   }
 }
+.guide-panel,
+.show-guide {
+  position: absolute;
+  left: 3vw;
+  top: max(86px, calc(env(safe-area-inset-top) + 60px));
+}
+.guide-panel {
+  width: min(316px, 32vw);
+  background: #10292af2;
+  border: 1px solid #ffffff32;
+  border-radius: 18px;
+  padding: 16px;
+  font-size: 14px;
+  line-height: 1.45;
+  pointer-events: auto;
+  max-height: calc(100dvh - 250px);
+  overflow: auto;
+}
+.guide-panel b {
+  display: block;
+  color: #ffe4a7;
+  padding-right: 32px;
+  font-weight: 600;
+}
+.guide-panel p {
+  margin: 8px 0 12px;
+}
+.walk .guide-hide {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  background: transparent;
+  font-size: 21px;
+  padding: 0;
+}
+.walk .guide-hide:hover {
+  background: #ffffff20;
+}
+.walk-card p[aria-live] {
+  font-size: 14px;
+  line-height: 1.45;
+  margin-bottom: 16px;
+  color: #184839;
+}
+@media (max-width: 700px), (max-height: 520px) {
+  .walk-ui strong {
+    display: none;
+  }
+  .guide-panel,
+  .show-guide {
+    left: 12px;
+    top: 68px;
+  }
+  .guide-panel {
+    padding: 12px;
+    width: min(338px, calc(100vw - 24px));
+    font-size: 13px;
+    line-height: 1.35;
+    max-height: 37dvh;
+  }
+  .guide-panel .primary {
+    min-height: 44px;
+  }
+}
+@media (max-height: 520px) {
+  .guide-panel {
+    width: min(38vw, 290px);
+    max-height: calc(100dvh - 174px);
+  }
+  .joystick {
+    width: 76px;
+  }
+}

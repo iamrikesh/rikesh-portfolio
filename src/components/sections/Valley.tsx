@@ -42,7 +42,12 @@ const defaults: Options = {
   turn: 0,
 };
 export function Valley() {
-  const [walking, setWalking] = useState(false);
+  const [destination, setDestination] = useState<number | null>(null);
+  const walking = destination !== null;
+  function enter(i: number) {
+    setTour(false);
+    setDestination(i);
+  }
   const [view, setView] = useState(defaults);
   const [status, setStatus] = useState<"loading" | "ready" | "static">(
     "loading",
@@ -80,7 +85,7 @@ export function Valley() {
               Array.from(pins.current!.querySelectorAll("button")),
               defaults,
               fail,
-              visit,
+              enter,
             );
             setStatus("ready");
           })
@@ -125,27 +130,25 @@ export function Valley() {
     >
       {walking && (
         <Walk
-          initial={view.selected ?? 1}
+          initial={destination ?? 1}
           dusk={view.dusk}
-          exit={() => setWalking(false)}
+          exit={() => setDestination(null)}
         />
       )}
       <div className="valley-tools">
         <h2 className="font-display text-2xl font-medium">
           Explore the valley
         </h2>
-        {!ready && <a className="enter-walk inline-flex min-h-11 items-center text-sm" href="/walk">Walk the valley ↗</a>}
+        {!ready && (
+          <a
+            className="enter-walk inline-flex min-h-11 items-center text-sm"
+            href="/walk"
+          >
+            Walk the valley ↗
+          </a>
+        )}
         {ready && (
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              className="enter-walk"
-              onClick={() => {
-                setTour(false);
-                setWalking(true);
-              }}
-            >
-              {place ? "Walk here" : "Walk the valley"} ↗
-            </button>
             <button
               onClick={() => {
                 if (tour) {
@@ -156,7 +159,7 @@ export function Valley() {
                 setTour(true);
               }}
             >
-              {tour ? "End tour" : "Start tour"}
+              {tour ? "Stop preview" : "Preview valley"}
             </button>
             <button
               aria-label="Dusk lighting"
@@ -194,12 +197,7 @@ export function Valley() {
             <button
               key={p.name}
               aria-label={"Visit " + p.name}
-              onClick={() => {
-                visit(i);
-                document
-                  .getElementById("place-" + i)
-                  ?.focus({ preventScroll: true });
-              }}
+              onClick={() => enter(i)}
             >
               {i + 1}
             </button>
@@ -253,7 +251,7 @@ export function Valley() {
         ) : (
           <p className="text-sm text-muted">
             {ready
-              ? "Choose Walk the valley to step inside the buildings, or tap a marker for its story."
+              ? "Tap a building, field or bridge to enter. Drag to look around."
               : "Choose a place to read its story."}
           </p>
         )}

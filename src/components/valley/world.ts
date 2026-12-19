@@ -18,9 +18,11 @@ export function buildWorld(scene: T.Scene) {
     roughness: 0.92,
   });
   const light = new T.MeshBasicMaterial({ color: 0xffdca1 });
+  // Each rendered instance keeps the destination of the surface it represents.
+  let destination = -1;
   const batches = new Map<
     T.BufferGeometry,
-    { matrix: T.Matrix4; color: T.Color }[]
+    { matrix: T.Matrix4; color: T.Color; destination: number }[]
   >();
   const dummy = new T.Object3D();
   const glass = new T.BoxGeometry();
@@ -44,7 +46,11 @@ export function buildWorld(scene: T.Scene) {
     if (!batches.has(shape)) batches.set(shape, []);
     batches
       .get(shape)!
-      .push({ matrix: dummy.matrix.clone(), color: new T.Color(color) });
+      .push({
+        matrix: dummy.matrix.clone(),
+        color: new T.Color(color),
+        destination,
+      });
   }
   const wood = "#663826",
     tile = "#b64828",
@@ -217,6 +223,7 @@ export function buildWorld(scene: T.Scene) {
       rand(),
     );
   }
+  destination = 3;
   // Hillside rice terraces and the farmhouse.
   for (let i = 0; i < 7; i++) {
     const r = 6.3 - i * 0.62;
@@ -247,6 +254,7 @@ export function buildWorld(scene: T.Scene) {
       );
     }
   }
+  destination = 0;
   house(-10.8, 2.7, -1.6, 3, 1.42, 2, slate);
   for (let i = 0; i < 14; i++)
     put(
@@ -259,8 +267,10 @@ export function buildWorld(scene: T.Scene) {
       0.22,
       0.302,
     );
+  destination = -1;
   tree(-12.6, -1, 2.6, 2.5);
   tree(-9, -2, 2.65, 2.1);
+  destination = 1;
   // School, clock tower and elliptical running lanes.
   house(0, 0, -3.25, 8, 2.58, 2.4, tile, "#f4cd8e");
   house(0, 0, -2.7, 1.94, 3.55, 2.58, slate);
@@ -271,6 +281,7 @@ export function buildWorld(scene: T.Scene) {
       new T.MeshBasicMaterial({ color: "#172533" }),
     );
     hand.position.set(0, 2.97, -1.19);
+    hand.userData.destination = 1;
     scene.add(hand);
     return hand;
   });
@@ -303,7 +314,9 @@ export function buildWorld(scene: T.Scene) {
     new T.MeshBasicMaterial({ color: "#dc2441", side: T.DoubleSide }),
   );
   banner.position.set(0, 4.48, -2.7);
+  banner.userData.destination = 1;
   scene.add(banner);
+  destination = 6;
   for (let i = 0; i < 8; i++)
     put(
       round,
@@ -323,6 +336,7 @@ export function buildWorld(scene: T.Scene) {
     put(box, cream, s * 2.7, 0.6, 1.37, 0.045, 0.045, 0.91);
   }
   put(box, cream, 0, 0.136, 1.37, 0.04, 0.018, 1.85);
+  destination = 2;
   // Café terrace, striped awning and outdoor tables.
   house(10, 0, -1.15, 5, 2.65, 3, slate, "#cb7742");
   for (let i = 0; i < 16; i++)
@@ -356,6 +370,7 @@ export function buildWorld(scene: T.Scene) {
     for (const s of [-1, 1])
       put(round, cream, x + s * 0.63, 0.36, 2.18, 0.19, 0.41, 0.19);
   }
+  destination = 7;
   // Timber footbridge spanning the stream.
   for (let i = 0; i < 23; i++) {
     const z = 4.48 + i * 0.225,
@@ -367,6 +382,7 @@ export function buildWorld(scene: T.Scene) {
       put(box, wood, 4.7 + s * 0.86, y + 0.81, z, 0.11, 0.1, 0.26);
     }
   }
+  destination = -1;
   for (let i = 0; i < 60; i++) {
     const x = rand() * 52 - 26;
     if (Math.abs(x - 4.7) > 2)
@@ -384,12 +400,14 @@ export function buildWorld(scene: T.Scene) {
   lamp(4.7, 2.35, 6.8);
   lamp(0, 3.05, 0.08);
   lamp(-10.5, 4.3, 0.9);
+  destination = 7;
   for (const z of [4.62, 9.15])
     for (const x of [3.84, 5.56]) {
       put(round, wood, x, 1, z, 0.065, 2.25, 0.065);
       put(glass, "#ffffda", x, 2.1, z, 0.23, 0.38, 0.23);
       put(pine, slate, x, 2.4, z, 0.26, 0.24, 0.26);
     }
+  destination = 2;
   for (const x of [7.13, 12.87])
     put(round, wood, x, 1.56, 3.2, 0.047, 3, 0.047);
   for (let i = 0; i <= 20; i++) {
@@ -411,6 +429,7 @@ export function buildWorld(scene: T.Scene) {
     if (i % 2 === 0)
       put(glass, "#fffddf", x, y - 0.088, 3.2, 0.098, 0.15, 0.098);
   }
+  destination = -1;
   // The schoolyard is linked to the riverside path.
   for (let i = 0; i < 11; i++)
     put(box, "#d2b681", -4.66, 0.06, 3.7 - i * 0.36, 0.68, 0.05, 0.31);
@@ -428,6 +447,7 @@ export function buildWorld(scene: T.Scene) {
       shape === glass ? light : matte,
       items.length,
     );
+    mesh.userData.destinations = items.map((item) => item.destination);
     items.forEach(({ matrix, color }, i) => {
       mesh.setMatrixAt(i, matrix);
       mesh.setColorAt(i, color);
@@ -461,6 +481,7 @@ export function buildWorld(scene: T.Scene) {
     }),
     6,
   );
+  smoke.userData.destination = 2;
   scene.add(smoke);
   const wings = new T.InstancedMesh(
     box,

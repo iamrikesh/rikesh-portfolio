@@ -7,6 +7,32 @@ export type Options = {
   paused: boolean;
   turn: number;
 };
+// Use the frontmost rendered triangle, including the individual window or roof
+// within an InstancedMesh. Unrelated foreground objects block clicks behind them.
+export function pickSurface(
+  scene: T.Scene,
+  camera: T.Camera,
+  rect: Pick<DOMRect, "left" | "top" | "width" | "height">,
+  x: number,
+  y: number,
+) {
+  if (!rect.width || !rect.height) return -1;
+  const ray = new T.Raycaster();
+  ray.setFromCamera(
+    new T.Vector2(
+      (2 * (x - rect.left)) / rect.width - 1,
+      1 - (2 * (y - rect.top)) / rect.height,
+    ),
+    camera,
+  );
+  const hit = ray.intersectObjects(scene.children, false)[0];
+  if (!hit) return -1;
+  const data = hit.object.userData;
+  return Number(
+    data.destinations?.[hit.instanceId ?? -1] ?? data.destination ?? -1,
+  );
+}
+
 export function mount(
   host: HTMLDivElement,
   pins: HTMLButtonElement[],
@@ -159,23 +185,18 @@ export function mount(
   let start: number | null = null,
     origin = 0,
     startY = 0;
-  const ray = new T.Raycaster();
-  const bounds = stops.map(
-    (s) =>
-      new T.Box3(
-        new T.Vector3(s.x - 3.9, 0, s.z - 3.5),
-        new T.Vector3(s.x + 3.9, s.pin - 0.4, s.z + 2.2),
-      ),
-  );
+  let moved = false;
   function pick(e: PointerEvent) {
-    if (opts.selected !== null) return -1;
-    ray.setFromCamera(
-      new T.Vector2((e.offsetX / width) * 2 - 1, 1 - (e.offsetY / height) * 2),
+    return pickSurface(
+      scene,
       camera,
+      canvas.getBoundingClientRect(),
+      e.clientX,
+      e.clientY,
     );
-    return bounds.findIndex((b) => ray.ray.intersectsBox(b));
   }
   function up(e: PointerEvent) {
+    if (moved || !e.isPrimary) return;
     if (start === null || Math.hypot(e.clientX - start, e.clientY - startY) > 6)
       return;
     const hit = pick(e);
@@ -183,12 +204,15 @@ export function mount(
   }
   function down(e: PointerEvent) {
     if (!e.isPrimary || e.button !== 0) return;
+    moved = false;
     start = e.clientX;
     startY = e.clientY;
     origin = T.MathUtils.clamp(opts.turn + dragAngle, -0.5, 0.5) - opts.turn;
     canvas.setPointerCapture(e.pointerId);
   }
   function move(e: PointerEvent) {
+    if (start !== null && Math.hypot(e.clientX - start, e.clientY - startY) > 6)
+      moved = true;
     canvas.style.cursor =
       start !== null ? "grabbing" : pick(e) >= 0 ? "pointer" : "grab";
     if (start !== null)

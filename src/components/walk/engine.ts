@@ -1,7 +1,21 @@
 import * as T from "three";
 import { campus, centers, sites, systems } from "./campus";
 
-export type Hud = { area: string; action: string };
+import { createGuide } from "./guide";
+export type Hud = {
+  area: string;
+  action: string;
+  place: number;
+  stage:
+    | "approach"
+    | "moving"
+    | "leaving"
+    | "door"
+    | "enter"
+    | "lobby"
+    | "desk"
+    | "visit";
+};
 export function start(
   host: HTMLDivElement,
   initial: number,
@@ -48,6 +62,9 @@ export function start(
     ),
   );
   const world = campus(scene, dusk);
+  const guide = createGuide(scene);
+  let enabled = true,
+    current: Hud;
   const keys = new Set<string>(),
     doorOpen = [false, false, false],
     motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -148,7 +165,7 @@ export function start(
               : "Valley path";
     let label = "";
     action = () => {};
-    if (classroom && x > 0 && z < -2.4) {
+    if (classroom && x > 0) {
       label = "Use YEDU demo";
       action = () => demo(1);
     } else if (Math.abs(dx) < 2.65 && Math.abs(z) < 8 && z >= -2.45) {
@@ -173,7 +190,7 @@ export function start(
     } else if (inside && !classroom && Math.abs(dx) < 3.4 && z < -2.45) {
       label = "Use " + systems[i] + " demo";
       action = () => demo(i);
-    } else if (i === 0 && z > 8 && z < 17 && Math.abs(dx) < 10) {
+    } else if (i === 0 && z > 8 && z <= 17) {
       label = "Record harvest";
       action = () => demo(0);
     }
@@ -183,9 +200,40 @@ export function start(
         goal = null;
       };
     }
-    if (prev !== area + label) {
-      prev = area + label;
-      notify({ area, action: label });
+    const place = classroom
+      ? x < 0
+        ? 4
+        : 5
+      : inside
+        ? i
+        : z > 17
+          ? 7
+          : z > 8 && i === 0
+            ? 3
+            : z > 8 && i === 1
+              ? 6
+              : i;
+    const stage: Hud["stage"] =
+      goal !== null
+        ? goal > 0
+          ? "leaving"
+          : "moving"
+        : place > 2
+          ? "visit"
+          : inside
+            ? label.startsWith("Use")
+              ? "desk"
+              : "lobby"
+            : label
+              ? doorOpen[i]
+                ? "enter"
+                : "door"
+              : "approach";
+    const key = [area, label, stage, place].join("|");
+    if (prev !== key) {
+      prev = key;
+      current = { area, action: label, stage, place };
+      notify(current);
     }
   }
   function resize() {
@@ -266,6 +314,7 @@ export function start(
     world.animate(time);
     updateHud();
     try {
+      guide.update(current, x, z, dt, time, enabled, motion.matches);
       renderer.render(scene, camera);
     } catch {
       paused = true;
@@ -336,6 +385,34 @@ export function start(
           ),
           camera,
         );
+        // The front windows are open spaces between timber posts at z=0.
+        const facade =
+          z > 0
+            ? ray.ray.intersectPlane(
+                new T.Plane(new T.Vector3(0, 0, 1), 0),
+                new T.Vector3(),
+              )
+            : null;
+        if (facade && facade.y >= 1 && facade.y <= 2.65) {
+          const building = centers.findIndex(
+            (cx, i) =>
+              Math.abs(facade.x - cx) > 1.07 &&
+              Math.abs(facade.x - cx) < (i === 1 ? 10 : 7),
+          );
+          if (building >= 0) {
+            ray.far = facade.distanceTo(camera.position) - 0.25;
+            const blocked = ray
+              .intersectObjects(scene.children, true)
+              .some((hit) => hit.object.visible && hit.object.parent?.visible);
+            ray.far = Infinity;
+            if (!blocked) {
+              go(building);
+              door(building);
+              drag = null;
+              return;
+            }
+          }
+        }
         for (let i = 0; i < 3; i++) {
           const center = centers[i];
           if (
@@ -359,15 +436,17 @@ export function start(
             break;
           }
           if (
-            Math.abs(x - center) < 4 &&
-            Math.abs(z) < 9 &&
-            ray.ray.intersectsBox(
-              new T.Box3(
-                new T.Vector3(center - 1.1, 0, -0.2),
-                new T.Vector3(center + 1.1, 2.8, 0.25),
-              ),
-            )
+            ray.intersectObject(world.doors[i], true).length > 0 ||
+            (Math.abs(x - center) < 4 &&
+              Math.abs(z) < 9 &&
+              ray.ray.intersectsBox(
+                new T.Box3(
+                  new T.Vector3(center - 1.1, 0, -0.2),
+                  new T.Vector3(center + 1.1, 2.8, 0.25),
+                ),
+              ))
           ) {
+            if (Math.abs(x - center) >= 4 || Math.abs(z) >= 9) go(i);
             if (doorOpen[i]) {
               goal = z > 0 ? -4.95 : 4.6;
               yaw = z > 0 ? 0 : Math.PI;
@@ -408,6 +487,9 @@ export function start(
   tick(performance.now());
   return {
     go,
+    guide(value: boolean) {
+      enabled = value;
+    },
     turn() {
       yaw += Math.PI;
       pitch = 0;
@@ -428,6 +510,7 @@ export function start(
       cancelAnimationFrame(frame);
       measure.disconnect();
       abort.abort();
+      guide.dispose();
       scene.traverse((o) => {
         if (o instanceof T.InstancedMesh) o.dispose();
         if (o instanceof T.Mesh) {

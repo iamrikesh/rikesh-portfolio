@@ -6,7 +6,7 @@ import ts from "typescript";
 
 // Exercise the actual scene and controller without requiring a GPU in CI.
 test("valley doors, walls, desks, classrooms and paths", () => {
-  let frame, cam, hud, system;
+  let frame, cam, hud, system, canvas;
   class Surface extends EventTarget {
     clientWidth = 1280;
     clientHeight = 800;
@@ -14,7 +14,10 @@ test("valley doors, walls, desks, classrooms and paths", () => {
       return { fillRect() {}, fillText() {} };
     }
     remove() {}
-    appendChild() {}
+    appendChild(node) {
+      canvas = node;
+    }
+    setPointerCapture() {}
   }
   global.document = Object.assign(new Surface(), {
     createElement: () => new Surface(),
@@ -57,6 +60,27 @@ test("valley doors, walls, desks, classrooms and paths", () => {
     return mod.exports;
   }
   deps["./campus"] = load("campus");
+  deps["three/examples/jsm/loaders/GLTFLoader.js"] = {
+    GLTFLoader: class {
+      setDRACOLoader() {
+        return this;
+      }
+      load(path, cb) {
+        assert.equal(path, "/models/avatar.glb");
+        cb({ scene: new T.Mesh(new T.BoxGeometry()), animations: [] });
+      }
+    },
+  };
+  deps["three/examples/jsm/loaders/DRACOLoader.js"] = {
+    DRACOLoader: class {
+      setDecoderPath() {
+        return this;
+      }
+      dispose() {}
+    },
+  };
+  deps["./guide"] = load("guide");
+  const { guideStep } = load("journey");
   const api = load("engine").start(
     new Surface(),
     1,
@@ -82,12 +106,20 @@ test("valley doors, walls, desks, classrooms and paths", () => {
   for (let i = 0; i < 3; i++) {
     api.go(i);
     advance();
+    assert.equal(hud.place, i);
+    assert.equal(hud.stage, "door");
+    assert.equal(guideStep(hud, [], [i]).button, hud.action);
     assert.match(hud.action, /Open/);
     api.use();
     advance(14);
+    assert.equal(guideStep(hud, [], [i]).button, "Follow me inside");
     assert.equal(hud.action, "Walk inside");
     api.use();
-    advance(78);
+    advance(1);
+    assert.equal(hud.stage, "moving");
+    advance(77);
+    assert.equal(hud.stage, "desk");
+    assert.equal(guideStep(hud, [i], [i]).target, [6, 4, 7][i]);
     assert.match(hud.action, /Use/);
     api.use();
     assert.equal(system, i);
@@ -141,5 +173,55 @@ test("valley doors, walls, desks, classrooms and paths", () => {
       "solid façade stops movement outside the doorway",
     );
   }
+  for (let first = 0; first < 8; first++) {
+    const visited = [],
+      completed = [];
+    let stop = first;
+    for (let step = 0; step < 40 && stop !== -2; step++) {
+      if (stop >= 0) api.go(stop % 10, stop >= 10);
+      advance(80);
+      if (!visited.includes(hud.place)) visited.push(hud.place);
+      const tip = guideStep(hud, completed, visited);
+      assert.ok(tip.text && tip.button);
+      stop = tip.target;
+      if (stop === -1) {
+        system = null;
+        api.use();
+        if (system !== null) {
+          completed.push(system);
+          api.resume();
+        }
+      }
+    }
+    assert.equal(stop, -2, "finished from " + first);
+    assert.deepEqual([...new Set(completed)].sort(), [0, 1, 2]);
+    assert.ok([3, 4, 5, 6, 7].every((i) => visited.includes(i)));
+  }
+  api.go(0);
+  advance(20);
+  api.go(1);
+  advance(20);
+  assert.equal(hud.stage, "door");
+  function tap(x, y, z) {
+    const point = new T.Vector3(x, y, z).project(cam);
+    for (const type of ["pointerdown", "pointerup"]) {
+      canvas.dispatchEvent(
+        Object.assign(new Event(type), {
+          pointerId: 1,
+          clientX: 50,
+          clientY: 50,
+          offsetX: (point.x + 1) * 640,
+          offsetY: (1 - point.y) * 400,
+        }),
+      );
+    }
+    advance(12);
+  }
+  tap(-2, 1.7, 0);
+  assert.equal(hud.stage, "enter", "school window opens the entrance");
+  tap(0, 1.4, 0);
+  assert.equal(hud.stage, "moving", "tap the open doorway to follow");
+  advance(80);
+  assert.equal(hud.stage, "desk");
   api.dispose();
 });

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { start, type Hud } from "./engine";
 import { sites, systems } from "./campus";
+import { guideStep, demoHint } from "./journey";
 import "./walk.css";
 
 const destinations = [
@@ -26,7 +27,30 @@ export default function Walk({
   const modal = useRef<HTMLDialogElement>(null),
     host = useRef<HTMLDivElement>(null);
   const engine = useRef<ReturnType<typeof start> | null>(null);
-  const [hud, show] = useState<Hud>({ area: "Valley path", action: "" });
+  const [hud, show] = useState<Hud>({
+    area: "Valley path",
+    action: "",
+    place: initial,
+    stage: initial > 2 ? "visit" : "door",
+  });
+  const [guided, setGuided] = useState(true);
+  const [completed, setCompleted] = useState<number[]>([]);
+  const [visited, setVisited] = useState<number[]>([]);
+  const tip = guideStep(hud, completed, visited);
+  function follow() {
+    if (tip.target === -1) engine.current?.use();
+    else if (tip.target === -2) exit();
+    else jump(tip.target % 10, tip.target >= 10);
+  }
+  function toggleGuide() {
+    engine.current?.guide(!guided);
+    setGuided(!guided);
+  }
+  function complete(text: string) {
+    save(text);
+    if (demo !== null)
+      setCompleted((v) => (v.includes(demo) ? v : [...v, demo]));
+  }
   const [demo, setDemo] = useState<number | null>(null);
   const [failed, fail] = useState(false);
   const [help, toggle] = useState(false);
@@ -59,7 +83,10 @@ export default function Walk({
         host.current!,
         initial,
         dusk,
-        show,
+        (h) => {
+          show(h);
+          setVisited((v) => (v.includes(h.place) ? v : [...v, h.place]));
+        },
         (i) => {
           save("");
           setDemo(i);
@@ -92,7 +119,10 @@ export default function Walk({
       {failed ? (
         <div className="walk-card">
           <h2>3D view unavailable</h2>
-          <p>The 3D walk could not start. Check that WebGL 2 and hardware acceleration are available, or use the illustrated map.</p>
+          <p>
+            The 3D walk could not start. Check that WebGL 2 and hardware
+            acceleration are available, or use the illustrated map.
+          </p>
           <button onClick={exit}>Return to valley</button>
         </div>
       ) : demo === null ? (
@@ -127,6 +157,31 @@ export default function Walk({
               ?
             </button>
           </header>
+          {!help &&
+            (guided ? (
+              <aside className="guide-panel">
+                <button
+                  className="guide-hide"
+                  onClick={toggleGuide}
+                  aria-label="Hide guide"
+                >
+                  ×
+                </button>
+                <div aria-live="polite" aria-atomic="true">
+                  <b>Rikesh · {tip.title}</b>
+                  <p>{tip.text}</p>
+                </div>
+                {tip.button && (
+                  <button className="primary" onClick={follow}>
+                    {tip.button} →
+                  </button>
+                )}
+              </aside>
+            ) : (
+              <button className="show-guide" onClick={toggleGuide}>
+                Show guide
+              </button>
+            ))}
           {help && (
             <div className="walk-help">
               <p>
@@ -161,11 +216,15 @@ export default function Walk({
             <span />
           </div>
           <footer>
-            {hud.action && (
-              <button className="primary" onClick={() => engine.current?.use()}>
-                <kbd>E</kbd> {hud.action}
-              </button>
-            )}
+            {hud.action &&
+              (!guided || help || tip.target !== -1 || !tip.button) && (
+                <button
+                  className="primary"
+                  onClick={() => engine.current?.use()}
+                >
+                  <kbd>E</kbd> {hud.action}
+                </button>
+              )}
             <small>WASD to walk · Drag to look</small>
           </footer>
           <button className="turn-back" onClick={() => engine.current?.turn()}>
@@ -186,6 +245,11 @@ export default function Walk({
               </button>
             </header>
             <p className="walk-label">Interactive example · Sample data only</p>
+            {guided && (
+              <p aria-live="polite">
+                Rikesh · {demoHint(demo, !!saved, total)}
+              </p>
+            )}
             {demo === 1 ? (
               <>
                 <h3>Class 7A · Attendance</h3>
@@ -208,7 +272,7 @@ export default function Walk({
                 <button
                   className="primary"
                   onClick={() =>
-                    save(
+                    complete(
                       "Saved here · " +
                         attendance.filter(Boolean).length +
                         " of 4 present",
@@ -250,7 +314,7 @@ export default function Walk({
                   disabled={!total}
                   onClick={() => {
                     send(sent + 1);
-                    save(
+                    complete(
                       "Demo kitchen ticket #" + (sent + 1) + " · NPR " + total,
                     );
                     order([0, 0, 0]);
@@ -264,16 +328,30 @@ export default function Walk({
                 <h3>Tomatoes · Plot 01</h3>
                 <p>Recorded today · {harvest} kg</p>
                 <div className="walk-row">
-                  <button disabled={kg === 1} onClick={() => weigh(kg - 1)}>
+                  <button
+                    disabled={kg === 1}
+                    onClick={() => {
+                      weigh(kg - 1);
+                      save("");
+                    }}
+                  >
                     −
                   </button>
-                  {kg} kg<button onClick={() => weigh(kg + 1)}>+</button>
+                  {kg} kg
+                  <button
+                    onClick={() => {
+                      weigh(kg + 1);
+                      save("");
+                    }}
+                  >
+                    +
+                  </button>
                 </div>
                 <button
                   className="primary"
                   onClick={() => {
                     record(harvest + kg);
-                    save("Added " + kg + " kg to the cabin log");
+                    complete("Added " + kg + " kg to the cabin log");
                   }}
                 >
                   Record harvest
