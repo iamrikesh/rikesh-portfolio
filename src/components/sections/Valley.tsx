@@ -134,6 +134,7 @@ export function Valley() {
         <h2 className="font-display text-2xl font-medium">
           Explore the valley
         </h2>
+        {!ready && <a className="enter-walk inline-flex min-h-11 items-center text-sm" href="/walk">Walk the valley ↗</a>}
         {ready && (
           <div className="flex flex-wrap items-center gap-2">
             <button

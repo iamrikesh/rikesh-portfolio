@@ -25,7 +25,8 @@ export function Hero() {
         <p className="mt-5 text-balance text-xl font-medium lg:text-2xl">{profile.tagline}</p>
         <p className="mt-4 max-w-md text-lg leading-relaxed text-muted">{profile.bio}</p>
         <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-4 text-sm sm:gap-x-7 sm:text-base">
-          <a href="#valley" className="action max-sm:gap-2 max-sm:px-4">Explore in 3D <span aria-hidden="true">↓</span></a>
+          <a href="/walk" className="action max-sm:gap-2 max-sm:px-4">Walk the valley <span aria-hidden="true">↗</span></a>
+          <a href="#valley" className="ink">View map</a>
           <a href="#contact" className="ink">Get in touch</a>
         </div>
       </div>

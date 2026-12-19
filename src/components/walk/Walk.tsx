@@ -92,7 +92,7 @@ export default function Walk({
       {failed ? (
         <div className="walk-card">
           <h2>3D view unavailable</h2>
-          <p>Return to the illustrated map to explore each place.</p>
+          <p>The 3D walk could not start. Check that WebGL 2 and hardware acceleration are available, or use the illustrated map.</p>
           <button onClick={exit}>Return to valley</button>
         </div>
       ) : demo === null ? (
