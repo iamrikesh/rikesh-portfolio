@@ -1,3 +1,5 @@
+import {createSky,rides,type Flight} from "./sky";
+import {meadow} from "./meadow";
 import * as T from "three";
 import { campus, centers, sites, systems } from "./campus";
 
@@ -34,6 +36,7 @@ export function start(
   open: (i: number) => void,
   fail: () => void,
   publish: (data: Life) => void = () => {},
+ onFlight:(data:Flight|null)=>void=()=>{},
 ) {
   const renderer = new T.WebGLRenderer({ antialias: true });
   const canvas = renderer.domElement;
@@ -73,6 +76,8 @@ export function start(
     ),
   );
   const world = campus(scene, dusk);
+ const environment=meadow(scene,sun,dusk);
+ const air=createSky(scene,camera,value=>{if(!value){reset();yaw=0;pitch=-.24;}onFlight(value)});
   const game = activity(scene, world, publish),
     life = game.l;
   const guide = createGuide(scene);
@@ -97,7 +102,7 @@ export function start(
     travel = 0;
   const clamp = T.MathUtils.clamp;
   function reset() {
-    keys.clear();
+    keys.clear();air.lift(0);
     stickX = stickY = 0;
     goal = null;
     drag = null;
@@ -173,12 +178,20 @@ export function start(
     } else garden(life, what);
     game.refresh();
   }
-  function go(index: number, inside = false) {
+  function ride(i:number){
+ leave();
+ const [a,b]=air.start(i);x=a;z=i===3?b:b+1.85;
+ if(i===3)x-=2;
+ yaw=i===1?-.85:i===2?.68:0;pitch=i===0?-.63:i===3?-.24:-.49;action=()=>{};
+ }
+ function go(index: number, inside = false) {
+ air.exit();
     if (life.seat >= 0 || life.playing) leave();
     reset();
     yaw = 0;
     pitch = -0.04;
-    if (index === 3 && enabled) {
+    if(index===9){x=25;z=16.9;pitch=-.23}
+ else if (index === 3 && enabled) {
       x = -23;
       z = 8.1;
       yaw = Math.PI;
@@ -344,7 +357,9 @@ export function start(
       label = "Record harvest";
       action = () => demo(0);
     }
-    if (goal !== null) {
+    const nearby=air.near(x,z);
+ if(nearby>=0&&!life.playing&&life.seat<0&&!life.panel){label=rides[nearby];action=()=>ride(nearby)}
+ if (goal !== null) {
       label = "Stop walking";
       action = () => {
         goal = null;
@@ -433,7 +448,11 @@ export function start(
       Math.max(1, Math.hypot(dx, dz));
     let vx = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) * speed;
     let vz = (-dz * Math.cos(yaw) - dx * Math.sin(yaw)) * speed;
-    if (goal !== null) {
+    if(air.active()){
+ if(!air.drone()){yaw-=dx*dt*1.8;pitch=clamp(pitch-stickY*dt,-1.24,1.24)}
+ air.update(dt,yaw,pitch,dx,dz,code("Space")-code("ShiftLeft")-code("ShiftRight"));
+ }else{
+ if (goal !== null) {
       const center = x < -11.5 ? -23 : x > 11.5 ? 23 : 0;
       vx = clamp(center - x, -speed, speed);
       vz = Math.abs(center - x) > 0.2 ? 0 : clamp(goal - z, -speed, speed);
@@ -481,10 +500,11 @@ export function start(
       z,
     );
     camera.rotation.set(pitch, yaw, 0, "YXZ");
-    game.update(life.playing ? dt : elapsed, z);
+    updateHud();}
+ environment.update(time,camera.position.y);
+ game.update(life.playing ? dt : elapsed, z);
     const [bot, reach] = game.pose();
     world.animate(time, life.playing, bot, reach);
-    updateHud();
     try {
       guide.update(
         current,
@@ -492,7 +512,7 @@ export function start(
         z,
         dt,
         time,
-        enabled && !life.playing && life.seat < 0,
+        enabled && !air.active() && !life.playing && life.seat < 0,
         motion.matches,
       );
       renderer.render(scene, camera);
@@ -514,7 +534,13 @@ export function start(
         e.altKey
       )
         return;
-      if (life.panel) {
+      if(air.active()){
+ if(!/^(Key[WASDRFVLQ]|Arrow(Up|Down|Left|Right)|Space|ShiftLeft|ShiftRight)$/.test(e.code))return;
+ e.preventDefault();if(e.repeat)return;
+ if(e.code==="KeyQ")air.exit();else if(e.code==="KeyV")air.cycle();else if(e.code==="KeyL")air.land();else keys.add(e.code);
+ return;
+ }
+ if (life.panel) {
         if (e.code === "KeyI" && life.panel === "bag" && !e.repeat) panel(null);
         return;
       }
@@ -620,8 +646,8 @@ export function start(
     "pointerup",
     (e) => {
       if (!drag || drag.id !== e.pointerId) return;
-      if (drag.moved < 7) {
-        if (life.seat >= 0 || /^(Talk|Tend|Sit|Play)/.test(current.action)) {
+      if (!air.active() && drag.moved < 7) {
+        if (life.seat >= 0 || (rides.includes(current.action)||/^(Talk|Tend|Sit|Play)/.test(current.action))) {
           action();
           drag = null;
           return;
@@ -735,7 +761,7 @@ export function start(
   go(initial);
   tick(performance.now());
   return {
-    go,
+go,ride,view:air.cycle,land:air.land,lift:air.lift,exitRide:air.exit,lighting:environment.lighting,
     panel,
     command,
     release,

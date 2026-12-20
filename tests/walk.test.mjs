@@ -80,6 +80,8 @@ test("valley doors, walls, desks, classrooms and paths", () => {
       dispose() {}
     },
   };
+  deps["./sky"]=load("sky");
+  deps["./meadow"]=load("meadow");
   deps["./guide"] = load("guide");
   const { guideStep } = load("journey");
   let life;
