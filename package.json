@@ -12,6 +12,7 @@
     "@fontsource/barlow-condensed": "^5.3.1",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.7.0",
+    "chess.js": "^1.4.0",
     "clsx": "^2.1.1",
     "detect-gpu": "^5.0.70",
     "gsap": "^3.15.0",

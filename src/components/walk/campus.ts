@@ -265,6 +265,7 @@ export function campus(scene: T.Scene, dusk: boolean) {
       put(box, 0x885437, -23 + s * 5, 0.087, z, 8, 0.18, 1.23);
       for (let j = 0; j < 24; j++) {
         const x = -23 + s * (1.4 + j * 0.31);
+        if (s === 1 && i === 0 && j < 11) continue;
         put(
           leaf,
           i % 2 ? 0x4c882f : 0x789e33,
@@ -289,12 +290,26 @@ export function campus(scene: T.Scene, dusk: boolean) {
     put(box, cream, 8.5 * s, 2, 12.8, 0.09, 0.1, 3.3);
   }
   put(box, cream, 0, 0.04, 12.8, 0.07, 0.02, 8);
-  const football = new T.Mesh(
-    bulb,
-    new T.MeshLambertMaterial({ color: 0xfbf9ee }),
-  );
-  football.scale.setScalar(0.19);
-  scene.add(football);
+  // A low practice net divides the existing pitch.
+  for (const side of [-1, 1])
+    put(box, ink, 0, 1.12, 12.8 + side * 3.8, 0.08, 2.24, 0.08);
+  put(box, cream, 0, 2.15, 12.8, 0.055, 0.08, 7.6);
+  for (let i = 0; i < 6; i++)
+    put(box, ink, 0, 1.28 + i * 0.15, 12.8, 0.018, 0.018, 7.6);
+  for (let i = -19; i <= 19; i++)
+    put(box, ink, 0, 1.71, 12.8 + i * 0.2, 0.018, 0.85, 0.018);
+  block(0, 12.8, 0.04, 7.6);
+  // The west end of each café table is a guest seat.
+  for (const [tx, tz] of [
+    [18.8, -3.2],
+    [27.2, -8.6],
+    [27.4, 2.5],
+  ]) {
+    put(box, timber, tx - 1.22, 0.46, tz, 0.54, 0.12, 0.54);
+    put(box, oak, tx - 1.44, 0.78, tz, 0.09, 0.65, 0.54);
+    for (const dir of [-1, 1])
+      put(box, timber, tx - 1.22, 0.23, tz + dir * 0.19, 0.46, 0.46, 0.06);
+  }
   const doors: T.Group[] = [];
   const hands = [0.32, 0.51].map((h) => {
     const hand = new T.Mesh(
@@ -625,12 +640,16 @@ export function campus(scene: T.Scene, dusk: boolean) {
     }
   }
   // Shared mannequin geometry. Limb rotations pivot at the shoulder and hip.
+  let rally = false,
+    opponentZ = 12.5,
+    reach = 0;
   const poses: ((t: number) => void)[] = [];
   const actors = new T.Group();
   const limbs = new Map<
     T.BufferGeometry,
     { node: T.Object3D; color: T.Color }[]
   >();
+  const residents: { root: T.Group; role: string }[] = [];
   function person(
     x: number,
     z: number,
@@ -644,6 +663,7 @@ export function campus(scene: T.Scene, dusk: boolean) {
     root.rotation.y = yaw;
     root.scale.setScalar(size);
     actors.add(root);
+    residents.push({ root, role });
     const skin = [0xb9673f, 0xd39161, 0xa35a37, 0xe4a473][
       Math.floor(rand() * 4)
     ];
@@ -748,6 +768,10 @@ export function campus(scene: T.Scene, dusk: boolean) {
     if (!mobile) block(x, z, 0.51, 0.51);
     poses.push((t) => {
       const wave = Math.sin(t * 1.6 + phase);
+      if (role === "play") {
+        root.position.z = x < 0 && rally ? opponentZ : z;
+        root.position.y = x > 0 && rally ? -8 : 0.055;
+      }
       if (role === "walk") {
         const step = (t * 1.34 + phase * 5) % 68;
         root.position.x = x + 17 - Math.abs(step - 34);
@@ -757,10 +781,6 @@ export function campus(scene: T.Scene, dusk: boolean) {
       legs.forEach((leg, i) => {
         if (role === "walk")
           leg.rotation.x = (i ? 1 : -1) * 0.54 * Math.cos(t * 5);
-        if (role === "play" && i === 0)
-          leg.rotation.x =
-            -0.66 *
-            Math.pow(Math.max(0, Math.cos(t * 1.65) * (x > 0 ? 1 : -1)), 20);
       });
       upper.rotation.x = staticBody
         ? (role === "staff" ? 0.16 : 0.035) + wave * 0.022
@@ -778,6 +798,7 @@ export function campus(scene: T.Scene, dusk: boolean) {
                 : j === 0
                   ? -0.53 - 0.48 * wave
                   : -0.16;
+        if (role === "play") arm.rotation.x = -1.15 - (rally ? reach : 0);
         arm.rotation.z =
           (j ? 1 : -1) *
           (role === "teach" && j === 1 ? 0.93 + 0.32 * wave : 0.045);
@@ -835,18 +856,19 @@ export function campus(scene: T.Scene, dusk: boolean) {
   let previous = -1;
   return {
     doors,
+    residents,
     obstacles,
     textures,
-    animate(t: number) {
+    animate(t: number, playing = false, target = 12.5, hit = 0) {
+      const changed = rally !== playing;
+      rally = playing;
+      opponentZ = target;
+      reach = hit;
       const minute = Math.floor(Date.now() / 60000) + 345;
       hands[0].rotation.z = (-(minute % 720) * Math.PI) / 360;
       hands[1].rotation.z = (-(minute % 60) * Math.PI) / 30;
-      if (t === previous) return;
-      football.position.set(
-        4.05 * Math.cos(t * 1.65),
-        0.24 + 0.45 * Math.abs(Math.sin(t * 3.3)),
-        12.5,
-      );
+      if (t === previous && !rally && !changed) return;
+
       previous = t;
       poses.forEach((p) => p(t));
       actors.updateMatrixWorld();

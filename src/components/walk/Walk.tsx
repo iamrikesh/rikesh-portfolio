@@ -3,17 +3,22 @@ import { useEffect, useRef, useState } from "react";
 import { start, type Hud } from "./engine";
 import { sites, systems } from "./campus";
 import { guideStep, demoHint } from "./journey";
+import { newLife, menu as foods } from "./life";
+import { Play } from "./Play";
+import { Music } from "./Music";
 import "./walk.css";
+import "./play.css";
 
 const destinations = [
   ...sites,
   "Fields",
   "Class 7A",
   "Class 7B",
-  "Pitch",
+  "Volleyball",
   "Bridge",
+  "Café table",
 ];
-const foods = ["Masala tea", "Coffee", "Veg momo"];
+
 const prices = [80, 150, 180];
 export default function Walk({
   initial,
@@ -33,12 +38,14 @@ export default function Walk({
     place: initial,
     stage: initial > 2 ? "visit" : "door",
   });
-  const [guided, setGuided] = useState(true);
+  const [guided, setGuided] = useState(false);
+  const [life, setLife] = useState(newLife);
   const [completed, setCompleted] = useState<number[]>([]);
   const [visited, setVisited] = useState<number[]>([]);
   const tip = guideStep(hud, completed, visited);
   function follow() {
-    if (tip.target === -1) engine.current?.use();
+    if (tip.target === -1 && hud.place === 3) engine.current?.log();
+    else if (tip.target === -1) engine.current?.use();
     else if (tip.target === -2) exit();
     else jump(tip.target % 10, tip.target >= 10);
   }
@@ -53,6 +60,18 @@ export default function Walk({
   }
   const [demo, setDemo] = useState<number | null>(null);
   const [failed, fail] = useState(false);
+  const inCafe = !failed && (hud.area === sites[2] || life.seat >= 0);
+  const music = useRef<HTMLDialogElement>(null);
+  const player = (
+    <button
+      className="music-launch"
+      aria-label="Music"
+      title="Music (P)"
+      onClick={() => music.current?.showModal()}
+    >
+      ♫ <span>Music</span>
+    </button>
+  );
   const [help, toggle] = useState(false);
   const [attendance, mark] = useState([true, true, false, true]);
   const [basket, order] = useState([0, 0, 0]);
@@ -93,7 +112,9 @@ export default function Walk({
           toggle(false);
         },
         () => fail(true),
+        setLife,
       );
+      engine.current.guide(false);
     } catch {
       queueMicrotask(() => fail(true));
     }
@@ -110,12 +131,16 @@ export default function Walk({
       aria-label="Walk through the valley"
       onCancel={(e) => {
         e.preventDefault();
-        if (demo !== null) closeDemo();
+        if (life.locked) engine.current?.release();
+        else if (life.panel) engine.current?.panel(null);
+        else if (life.playing || life.seat >= 0)
+          engine.current?.command("Stand");
+        else if (demo !== null) closeDemo();
         else if (help) toggle(false);
-        else exit();
       }}
     >
       <div ref={host} className="walk-canvas" />
+      <Music dialog={music} inside={inCafe} />
       {failed ? (
         <div className="walk-card">
           <h2>3D view unavailable</h2>
@@ -125,11 +150,39 @@ export default function Walk({
           </p>
           <button onClick={exit}>Return to valley</button>
         </div>
+      ) : life.panel ? (
+        <Play
+          key={life.panel}
+          player={player}
+          life={life}
+          api={{
+            command: (value) => engine.current?.command(value),
+            panel: (value) => engine.current?.panel(value),
+            log: () => engine.current?.log(),
+          }}
+        />
       ) : demo === null ? (
         <div className="walk-ui">
           <header>
             <button onClick={exit}>← Map</button>
-            <strong>{hud.area}</strong>
+            <strong>
+              {life.playing
+                ? "You " + life.score[0] + "  /  " + life.score[1] + " Nima"
+                : life.seat >= 0
+                  ? "Table " + (life.seat + 1)
+                  : hud.area}
+            </strong>
+            {!life.playing && (
+              <button
+                onClick={() => {
+                  toggle(false);
+                  engine.current?.panel("bag");
+                }}
+              >
+                Bag
+              </button>
+            )}
+            {player}
             <select
               ref={menu}
               aria-label="Go to a place"
@@ -157,7 +210,10 @@ export default function Walk({
               ?
             </button>
           </header>
+
           {!help &&
+            !life.playing &&
+            life.seat < 0 &&
             (guided ? (
               <aside className="guide-panel">
                 <button
@@ -182,15 +238,35 @@ export default function Walk({
                 Show guide
               </button>
             ))}
+          {!help && life.playing && (
+            <div className="play-hint">
+              {life.score[0]} – {life.score[1]} · First to 5 · A / D or stick ·
+              Space or tap to hit
+            </div>
+          )}
+          {!help && life.seat >= 0 && life.meal && (
+            <div className="play-hint">
+              {life.meal} ·{" "}
+              {life.served ? "Delivered" : Math.ceil(life.due - life.now) + "s"}
+            </div>
+          )}
           {help && (
             <div className="walk-help">
               <p>
-                Walk with W A S D or the thumbstick. Drag the view to look
+                Click the scene once for mouse look. Esc releases the cursor.
+                Walk with WASD or the stick. On touchscreens drag to look
                 around. Left and right arrows turn, R looks up and F looks down.
               </p>
               <p>
                 Walk toward a door or press E to open it. Tap a computer or use
                 the action button. Go to… takes you directly to any destination.
+              </p>
+              <p>
+                Press I for crafting. Choose Fields to grow crops, Volleyball to
+                play or Café table to sit, order and play board games. Q stands
+                up or leaves a match. Press T near a person to chat. P opens
+                music, N skips and M plays or pauses. Progress lasts for this
+                visit.
               </p>
               <button onClick={() => toggle(false)}>Got it</button>
             </div>
@@ -216,8 +292,18 @@ export default function Walk({
             <span />
           </div>
           <footer>
+            {hud.neighbor && !help && (
+              <button onClick={() => engine.current?.talk()}>
+                <kbd>T</kbd> Talk to {hud.neighbor}
+              </button>
+            )}
             {hud.action &&
-              (!guided || help || tip.target !== -1 || !tip.button) && (
+              (!guided ||
+                help ||
+                life.playing ||
+                life.seat >= 0 ||
+                tip.target !== -1 ||
+                !tip.button) && (
                 <button
                   className="primary"
                   onClick={() => engine.current?.use()}
@@ -225,10 +311,29 @@ export default function Walk({
                   <kbd>E</kbd> {hud.action}
                 </button>
               )}
-            <small>WASD to walk · Drag to look</small>
+            <small>
+              {life.playing
+                ? "Q to leave · Time your return"
+                : life.locked
+                  ? "WASD · E to interact · I bag · P music · Esc cursor"
+                  : life.seat >= 0
+                    ? "E for table · Q to stand"
+                    : "Click scene for mouse look · WASD to walk"}
+            </small>
           </footer>
-          <button className="turn-back" onClick={() => engine.current?.turn()}>
-            Turn around
+          <button
+            className="turn-back"
+            onClick={() =>
+              life.playing || life.seat >= 0
+                ? engine.current?.command("Stand")
+                : engine.current?.turn()
+            }
+          >
+            {life.playing
+              ? "Leave match"
+              : life.seat >= 0
+                ? "Stand up"
+                : "Turn around"}
           </button>
         </div>
       ) : (
@@ -244,6 +349,7 @@ export default function Walk({
                 Back to walk ×
               </button>
             </header>
+            {player}
             <p className="walk-label">Interactive example · Sample data only</p>
             {guided && (
               <p aria-live="polite">

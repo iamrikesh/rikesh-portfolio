@@ -1,8 +1,18 @@
 import * as T from "three";
 import { campus, centers, sites, systems } from "./campus";
 
+import {
+  activity,
+  garden,
+  tables,
+  menu,
+  neighbors,
+  type Life,
+  type Panel,
+} from "./life";
 import { createGuide } from "./guide";
 export type Hud = {
+  neighbor?: string;
   area: string;
   action: string;
   place: number;
@@ -23,6 +33,7 @@ export function start(
   notify: (data: Hud) => void,
   open: (i: number) => void,
   fail: () => void,
+  publish: (data: Life) => void = () => {},
 ) {
   const renderer = new T.WebGLRenderer({ antialias: true });
   const canvas = renderer.domElement;
@@ -62,6 +73,8 @@ export function start(
     ),
   );
   const world = campus(scene, dusk);
+  const game = activity(scene, world, publish),
+    life = game.l;
   const guide = createGuide(scene);
   let enabled = true,
     current: Hud;
@@ -89,22 +102,104 @@ export function start(
     goal = null;
     drag = null;
   }
+  function release() {
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+  }
+  function panel(p: Panel) {
+    reset();
+    if (p) release();
+    life.panel = p;
+    life.note = "";
+    game.refresh();
+  }
+  function leave() {
+    if (life.seat >= 0) {
+      const [tx, tz] = tables[life.seat];
+      x = tx - 2.05;
+      z = tz;
+      life.seat = -1;
+      life.meal = "";
+      life.served = false;
+    }
+    if (life.playing) {
+      life.playing = false;
+      x = 0;
+      z = 16.99;
+      yaw = 0;
+      pitch = -0.17;
+    }
+    panel(null);
+  }
+  function sit(n: number) {
+    const [tx, tz] = tables[n];
+    x = tx - 1.42;
+    z = tz;
+    yaw = -Math.PI / 2;
+    pitch = -0.29;
+    life.seat = n;
+    life.guest = "guest";
+    panel("table");
+  }
+  function command(what: string) {
+    if (what === "Stand") {
+      leave();
+      return;
+    }
+    if (what === "Talk") {
+      panel("talk");
+      return;
+    }
+    if (what === "Pack" && life.served) {
+      life.bag[life.meal] = (life.bag[life.meal] || 0) + 1;
+      life.meal = "";
+      life.served = false;
+      life.note = "Packed in your bag.";
+    } else if (menu.includes(what) && !life.meal && life.seat >= 0) {
+      life.meal = what;
+      life.due = life.now + 8;
+      life.served = false;
+      panel(null);
+      return;
+    } else if (what.startsWith("Bed")) {
+      life.bed = Number(what.slice(3));
+      life.note = "";
+    } else if (what === "Gather") life.bag.Seeds += 3;
+    else if (what.startsWith("Use ")) {
+      const key = what.slice(4);
+      if (life.bag[key] > 0) {
+        life.bag[key]--;
+        life.note = "Enjoyed " + key.toLowerCase() + ".";
+      }
+    } else garden(life, what);
+    game.refresh();
+  }
   function go(index: number, inside = false) {
+    if (life.seat >= 0 || life.playing) leave();
     reset();
     yaw = 0;
     pitch = -0.04;
-    if (index === 3) {
+    if (index === 3 && enabled) {
       x = -23;
       z = 8.1;
       yaw = Math.PI;
       pitch = -0.24;
+    } else if (index === 8) {
+      x = 16.8;
+      z = -3.2;
+      yaw = -Math.PI / 2;
+      pitch = -0.18;
+    } else if (index === 3) {
+      x = -20.4;
+      z = 7.02;
+      yaw = Math.PI + 0.28;
+      pitch = -0.56;
     } else if (index === 4 || index === 5) {
       x = index === 4 ? -6.85 : 6.85;
       z = -2;
       pitch = -0.1;
     } else if (index === 6) {
       x = 0;
-      z = 16.5;
+      z = 16.99;
       pitch = -0.17;
     } else if (index === 7) {
       x = 0;
@@ -143,26 +238,36 @@ export function start(
   function demo(i: number) {
     reset();
     paused = true;
+    release();
     open(i);
+  }
+  function talk() {
+    const guest = game.nearby(x, z);
+    if (!guest || life.playing || life.seat >= 0) return;
+    life.guest = guest;
+    panel("talk");
   }
   function updateHud() {
     const i = x < -11.5 ? 0 : x > 11.5 ? 2 : 1;
     const dx = x - centers[i],
       inside = z < 0 && z > -12 && Math.abs(dx) < (i === 1 ? 10 : 7);
     const classroom = inside && i === 1 && Math.abs(dx) > 3.5;
-    const area = classroom
-      ? x < 0
-        ? "Class 7A · Science"
-        : "Class 7B · Maths"
-      : inside
-        ? sites[i]
-        : z > 17
-          ? "River crossing"
-          : z > 8 && i === 0
-            ? "Tomato plots"
-            : z > 8 && i === 1
-              ? "School pitch"
-              : "Valley path";
+    const area =
+      x >= -22.9 && x <= -18 && z > 6.9 && z < 10.7
+        ? "Kitchen garden"
+        : classroom
+          ? x < 0
+            ? "Class 7A · Science"
+            : "Class 7B · Maths"
+          : inside
+            ? sites[i]
+            : z > 17
+              ? "River crossing"
+              : z > 8 && i === 0
+                ? "Tomato plots"
+                : z > 8 && i === 1
+                  ? "School pitch"
+                  : "Valley path";
     let label = "";
     action = () => {};
     if (classroom && x > 0) {
@@ -194,25 +299,73 @@ export function start(
       label = "Record harvest";
       action = () => demo(0);
     }
+    const table = tables.findIndex(
+      ([tx, tz]) => Math.hypot(x - tx, z - tz) < 2.65 && z < 0 === tz < 0,
+    );
+    const guest = game.nearby(x, z);
+    if (life.playing) {
+      label = life.prompt;
+      action = () => game.hit(z);
+    } else if (life.seat >= 0) {
+      label = life.served ? "Your order is here" : "Table menu";
+      action = () => panel("table");
+    } else if (table >= 0) {
+      label = "Sit with Tara";
+      action = () => sit(table);
+    } else if (x >= -22.9 && x <= -18 && z > 6.9 && z < 10.7) {
+      label = "Tend garden";
+      action = () => {
+        life.bed = clamp(Math.round((x + 21.5) / 1.1), 0, 2);
+        panel("garden");
+      };
+    } else if (Math.abs(x) < 8.6 && z > 8.2 && z < 17 && guest !== "play") {
+      label = "Play volleyball";
+      action = () => {
+        reset();
+        x = 4.6;
+        z = 12.5;
+        yaw = Math.PI / 2;
+        pitch = 0.21;
+        game.begin();
+      };
+    } else if (
+      !enabled &&
+      guest &&
+      (!label ||
+        guest === "farm" ||
+        guest === "play" ||
+        guest === "teach" ||
+        guest === "chat")
+    ) {
+      label = "Talk to " + neighbors[guest][0];
+      action = talk;
+    }
+    if (enabled && i === 0 && z > 8 && z <= 17) {
+      label = "Record harvest";
+      action = () => demo(0);
+    }
     if (goal !== null) {
       label = "Stop walking";
       action = () => {
         goal = null;
       };
     }
-    const place = classroom
-      ? x < 0
-        ? 4
-        : 5
-      : inside
-        ? i
-        : z > 17
-          ? 7
-          : z > 8 && i === 0
-            ? 3
-            : z > 8 && i === 1
-              ? 6
-              : i;
+    const place =
+      label === "Tend garden"
+        ? 3
+        : classroom
+          ? x < 0
+            ? 4
+            : 5
+          : inside
+            ? i
+            : z > 17
+              ? 7
+              : z > 8 && i === 0
+                ? 3
+                : z > 8 && i === 1
+                  ? 6
+                  : i;
     const stage: Hud["stage"] =
       goal !== null
         ? goal > 0
@@ -229,10 +382,18 @@ export function start(
                 ? "enter"
                 : "door"
               : "approach";
-    const key = [area, label, stage, place].join("|");
+    const neighbor =
+      guest &&
+      !life.playing &&
+      life.seat < 0 &&
+      !label.startsWith("Talk") &&
+      goal === null
+        ? neighbors[guest][0]
+        : "";
+    const key = [area, label, stage, place, neighbor].join("|");
     if (prev !== key) {
       prev = key;
-      current = { area, action: label, stage, place };
+      current = { area, action: label, stage, place, neighbor };
       notify(current);
     }
   }
@@ -252,7 +413,8 @@ export function start(
   function tick(now: number) {
     frame = requestAnimationFrame(tick);
     if (paused || document.hidden || now - last < 16) return;
-    const dt = Math.min((now - last) / 1000, 0.05);
+    const elapsed = Math.min((now - last) / 1000, 0.25);
+    const dt = Math.min(elapsed, 0.05);
     last = now;
     if (!motion.matches) time += dt;
     const dz =
@@ -302,19 +464,37 @@ export function start(
           )
         : Math.min(0, hinge.rotation.y + (motion.matches ? 2 : dt * 3.8));
     }
-    if (!collision(x + vx, z)) x += vx;
-    if (!collision(x, z + vz)) z += vz;
+    if (life.playing) {
+      yaw = Math.PI / 2;
+      pitch = 0.21;
+      z = clamp(z - dx * speed, 9.15, 16.2);
+    } else if (life.seat < 0 && !life.panel) {
+      if (!collision(x + vx, z)) x += vx;
+      if (!collision(x, z + vz)) z += vz;
+    }
     travel += Math.hypot(vx, vz);
     camera.position.set(
       x,
-      1.62 + (motion.matches ? 0 : 0.024 * Math.sin(travel * 3.8)),
+      life.seat >= 0
+        ? 1.21
+        : 1.62 + (motion.matches ? 0 : 0.024 * Math.sin(travel * 3.8)),
       z,
     );
     camera.rotation.set(pitch, yaw, 0, "YXZ");
-    world.animate(time);
+    game.update(life.playing ? dt : elapsed, z);
+    const [bot, reach] = game.pose();
+    world.animate(time, life.playing, bot, reach);
     updateHud();
     try {
-      guide.update(current, x, z, dt, time, enabled, motion.matches);
+      guide.update(
+        current,
+        x,
+        z,
+        dt,
+        time,
+        enabled && !life.playing && life.seat < 0,
+        motion.matches,
+      );
       renderer.render(scene, camera);
     } catch {
       paused = true;
@@ -334,7 +514,25 @@ export function start(
         e.altKey
       )
         return;
-      if (e.code === "KeyE" && !e.repeat) {
+      if (life.panel) {
+        if (e.code === "KeyI" && life.panel === "bag" && !e.repeat) panel(null);
+        return;
+      }
+      if (e.code === "KeyT" && !e.repeat) {
+        talk();
+        return;
+      }
+      if (e.code === "KeyI" && !life.playing && !e.repeat) {
+        panel("bag");
+        return;
+      }
+      if (e.code === "KeyQ" && (life.playing || life.seat >= 0)) {
+        leave();
+        return;
+      }
+      if (e.code === "KeyE" || (life.playing && e.code === "Space")) {
+        e.preventDefault();
+        if (e.repeat) return;
         action();
         return;
       }
@@ -348,11 +546,57 @@ export function start(
   window.addEventListener("keyup", (e) => keys.delete(e.code), config);
   window.addEventListener("blur", reset, config);
   document.addEventListener("visibilitychange", reset, config);
+  document.addEventListener(
+    "pointerlockchange",
+    () => {
+      life.locked = document.pointerLockElement === canvas;
+      reset();
+      game.refresh();
+    },
+    config,
+  );
+  document.addEventListener(
+    "mousemove",
+    (e) => {
+      if (
+        document.pointerLockElement !== canvas ||
+        paused ||
+        life.panel ||
+        life.playing
+      )
+        return;
+      yaw -= e.movementX * 0.0025;
+      pitch = clamp(pitch - e.movementY * 0.0025, -1.24, 1.24);
+    },
+    config,
+  );
+  let fallback = false;
+  document.addEventListener(
+    "pointerlockerror",
+    () => {
+      fallback = true;
+    },
+    config,
+  );
   let drag: { id: number; x: number; y: number; moved: number } | null = null;
   canvas.addEventListener(
     "pointerdown",
     (e) => {
-      if (paused || drag) return;
+      if (paused || drag || life.panel) return;
+      if (document.pointerLockElement === canvas || life.playing) {
+        if (e.button === 0) action();
+        return;
+      }
+      if (e.pointerType === "mouse" && canvas.requestPointerLock && !fallback) {
+        try {
+          canvas.requestPointerLock()?.catch(() => {
+            fallback = true;
+          });
+        } catch {
+          fallback = true;
+        }
+        return;
+      }
       canvas.setPointerCapture(e.pointerId);
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
     },
@@ -377,6 +621,11 @@ export function start(
     (e) => {
       if (!drag || drag.id !== e.pointerId) return;
       if (drag.moved < 7) {
+        if (life.seat >= 0 || /^(Talk|Tend|Sit|Play)/.test(current.action)) {
+          action();
+          drag = null;
+          return;
+        }
         const ray = new T.Raycaster();
         ray.setFromCamera(
           new T.Vector2(
@@ -487,6 +736,14 @@ export function start(
   tick(performance.now());
   return {
     go,
+    panel,
+    command,
+    release,
+    talk,
+    log() {
+      panel(null);
+      demo(0);
+    },
     guide(value: boolean) {
       enabled = value;
     },
@@ -507,6 +764,7 @@ export function start(
       reset();
     },
     dispose() {
+      release();
       cancelAnimationFrame(frame);
       measure.disconnect();
       abort.abort();

@@ -1,0 +1,160 @@
+.walk .music-launch {
+  background: #214e43;
+  color: #ffeab5;
+  white-space: nowrap;
+}
+.walk-card .music-launch {
+  margin-bottom: 10px;
+}
+.walk .music-box {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(430px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #fff9ea;
+  color: #172f2d;
+  border: 2px solid #19352c;
+  border-radius: 22px;
+  padding: 18px;
+  box-shadow: 0 18px 55px #051b1855;
+  pointer-events: auto;
+}
+.music-box::backdrop {
+  background: #081b2080;
+  backdrop-filter: blur(3px);
+}
+.music-box header,
+.music-box label,
+.music-box form,
+.music-box .transport,
+.walk .tracklist button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.music-box header {
+  margin-bottom: 10px;
+}
+.music-box h2,
+.music-box h3 {
+  font: 500 26px/1.18 var(--font-display);
+  overflow-wrap: anywhere;
+}
+.music-box h3 {
+  margin: 5px 0;
+}
+.music-box p {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.music-box a {
+  text-decoration: underline;
+  margin-left: 3px;
+}
+.now-playing {
+  background: linear-gradient(125deg, #173832, #24574b);
+  color: #fff9ea;
+  border-radius: 15px;
+  padding: 18px;
+}
+.now-playing small {
+  color: #ffdf9e;
+}
+.music-box .transport {
+  justify-content: center;
+  margin: 16px 0;
+}
+.music-box .transport button {
+  background: #ffffff18;
+  padding: 0 12px;
+}
+.music-box .transport .play-toggle {
+  background: #ffdb91;
+  color: #19352c;
+  width: 112px;
+  font-weight: 700;
+}
+.music-box label {
+  font-size: 13px;
+}
+.music-box label span {
+  width: 4ch;
+  text-align: right;
+}
+.music-box input {
+  min-width: 0;
+  flex: 1;
+  accent-color: #ffdb91;
+}
+.music-box form {
+  margin: 16px 0 10px;
+}
+.music-box input[type="search"] {
+  border: 1px solid #a7b6a6;
+  border-radius: 22px;
+  background: white;
+  padding: 9px 14px;
+  font-size: 16px;
+}
+.music-box input[type="range"] {
+  height: 28px;
+  cursor: pointer;
+}
+.tracklist {
+  margin-top: 8px;
+  max-height: 30dvh;
+  overflow: auto;
+}
+.walk .tracklist button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: #19352c;
+  border-radius: 9px;
+  padding: 9px 12px;
+  overflow-wrap: anywhere;
+}
+.walk .tracklist button:hover,
+.walk .tracklist button[aria-pressed="true"] {
+  background: #eee3c5;
+}
+.tracklist small {
+  color: #53655c;
+}
+@media (max-width: 600px) {
+  .music-launch span {
+    display: none;
+  }
+  .walk-ui .music-launch {
+    font-size: 20px;
+  }
+  .walk-ui header .music-launch {
+    min-width: 38px;
+  }
+  .walk-ui header select {
+    width: min(26vw, 100px);
+  }
+}
+.music-box .library-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.music-box .library-actions button {
+  font-size: 13px;
+  padding: 0 12px;
+}
+.music-box .library-actions a {
+  color: #24574b;
+  font-weight: 600;
+}
+.walk .music-box select {
+  width: min(60%, 240px);
+}

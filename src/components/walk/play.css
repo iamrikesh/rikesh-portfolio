@@ -1,0 +1,213 @@
+.walk .play-overlay {
+  background: #10292766;
+  backdrop-filter: blur(2px);
+}
+.walk .side-panel {
+  background: linear-gradient(90deg, #10292766, transparent 55%);
+  backdrop-filter: none;
+}
+.play-card {
+  background: #fff9ea;
+  border: 3px solid #243c34;
+  box-shadow: 0 7px 0 #142c27;
+  max-height: 90dvh;
+  padding: 22px;
+  overscroll-behavior: contain;
+}
+.play-card header {
+  border-bottom: 1px solid #243c3430;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+.play-card h2 {
+  font-size: clamp(23px, 4vw, 30px);
+}
+.play-card h3 {
+  margin: 16px 0 6px;
+}
+.play-card p {
+  margin: 10px 0;
+  line-height: 1.45;
+}
+.play-card small {
+  margin: 8px 0;
+}
+.walk .play-card button {
+  border-radius: 10px;
+  padding: 6px 12px;
+  margin: 3px 4px 3px 0;
+  background: #224d43;
+}
+.walk .play-card button:hover:not(:disabled) {
+  background: #376854;
+}
+.walk .play-card button[aria-pressed="true"] {
+  background: #ffc867;
+  color: #25332c;
+}
+.items,
+.beds,
+.orders {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.items > div,
+.speech,
+.play-card .ticket {
+  background: #f2e7cc;
+  padding: 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.items b,
+.beds span,
+.orders span {
+  display: block;
+}
+.items b {
+  font-size: 21px;
+}
+.orders span,
+.beds span {
+  font-size: 12px;
+  opacity: 0.85;
+}
+.play-card progress {
+  width: 100%;
+  accent-color: #37854c;
+}
+.walk .play-hint {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 82px;
+  text-align: center;
+  width: max-content;
+  max-width: 90%;
+  background: #152b2bea;
+  padding: 8px 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  color: #ffe7ad;
+}
+.chess-grid,
+.ludo-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  aspect-ratio: 1;
+  width: min(100%, 52dvh);
+  margin: 12px auto;
+  border: 3px solid #233b34;
+  container-type: inline-size;
+}
+.walk .chess-grid button {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  line-height: 1;
+  border-radius: 0;
+  background: #edd9ad;
+  color: #132822;
+  font:
+    normal 9cqw/1 "Segoe UI Symbol",
+    serif;
+}
+.walk .chess-grid .dark {
+  background: #7b9a7a;
+}
+.walk .chess-grid .ivory {
+  color: white;
+  text-shadow: 0 1px 3px black;
+  -webkit-text-stroke: 1px #26382d;
+}
+.walk .chess-grid .legal {
+  box-shadow: inset 0 0 0 4px #fc882c;
+}
+.walk .chess-grid .chosen {
+  background: #ffbd57;
+}
+.walk .chess-grid button:disabled {
+  opacity: 1;
+}
+.ludo-grid {
+  grid-template-columns: repeat(7, 1fr);
+  grid-template-rows: repeat(7, 1fr);
+  position: relative;
+  background: #eee2ca;
+}
+.ludo-grid .track {
+  background: #fffdf5;
+  border: 1px solid #e2d3b6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  font-size: 3cqw;
+}
+.ludo-grid section {
+  position: absolute;
+  inset: 15%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+.track b {
+  color: white;
+  border-radius: 50%;
+  width: 5cqw;
+  text-align: center;
+}
+.you {
+  background: #146348;
+}
+.tara {
+  background: #bd511a;
+}
+@media (min-width: 900px) {
+  .side-panel .play-card {
+    left: 3vw;
+    transform: translateY(-50%);
+    width: min(37vw, 425px);
+  }
+}
+@media (max-width: 700px) {
+  .walk .play-hint {
+    top: 65px;
+    font-size: 12px;
+  }
+  .play-card {
+    padding: 14px;
+  }
+  .walk .orders button,
+  .walk .beds button {
+    padding: 5px;
+    font-size: 13px;
+  }
+  .walk-ui header {
+    gap: 4px;
+  }
+  .walk-ui select {
+    width: 100px;
+  }
+  .walk-ui footer {
+    bottom: 6%;
+    width: 45%;
+  }
+  .walk .walk-ui footer button {
+    padding: 6px 9px;
+  }
+  .walk-ui header button {
+    padding: 4px 8px;
+  }
+}
+@media (pointer: fine) {
+  .walk-canvas {
+    cursor: crosshair;
+  }
+  .joystick {
+    display: none;
+  }
+}

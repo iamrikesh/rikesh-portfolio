@@ -60,6 +60,7 @@ test("valley doors, walls, desks, classrooms and paths", () => {
     return mod.exports;
   }
   deps["./campus"] = load("campus");
+  deps["./life"] = load("life");
   deps["three/examples/jsm/loaders/GLTFLoader.js"] = {
     GLTFLoader: class {
       setDRACOLoader() {
@@ -81,6 +82,7 @@ test("valley doors, walls, desks, classrooms and paths", () => {
   };
   deps["./guide"] = load("guide");
   const { guideStep } = load("journey");
+  let life;
   const api = load("engine").start(
     new Surface(),
     1,
@@ -90,6 +92,7 @@ test("valley doors, walls, desks, classrooms and paths", () => {
     () => {
       throw Error("failed");
     },
+    (state) => (life = state),
   );
   let now = performance.now();
   function advance(count = 1) {
@@ -223,5 +226,46 @@ test("valley doors, walls, desks, classrooms and paths", () => {
   assert.equal(hud.stage, "moving", "tap the open doorway to follow");
   advance(80);
   assert.equal(hud.stage, "desk");
+  api.guide(false);
+  api.go(3);
+  advance();
+  assert.equal(hud.action, "Tend garden");
+  api.use();
+  api.command("Tomato");
+  advance(380);
+  api.command("Harvest");
+  assert.equal(life.bag.Tomato, 0, "dry plants cannot be harvested");
+  api.command("Water");
+  advance(370);
+  api.command("Harvest");
+  assert.equal(life.bag.Tomato, 2);
+  api.command("Compost");
+  assert.equal(life.bag.Tomato, 1);
+  assert.equal(life.bag.Compost, 1);
+  api.panel(null);
+  api.go(8);
+  advance();
+  api.use();
+  advance();
+  assert.equal(life.panel, "table");
+  assert.ok(cam.position.y < 1.4);
+  api.command("Veg momo");
+  assert.equal(life.served, false);
+  advance(170);
+  assert.equal(life.served, true);
+  api.command("Pack");
+  assert.equal(life.bag["Veg momo"], 1);
+  api.command("Stand");
+  api.go(6);
+  advance();
+  assert.equal(hud.action, "Play volleyball");
+  api.use();
+  advance();
+  assert.ok(life.playing);
+  api.use();
+  advance(80);
+  assert.equal(life.score[1], 1, "a missed return gives Nima a point");
+  api.command("Stand");
+  assert.equal(life.playing, false);
   api.dispose();
 });
