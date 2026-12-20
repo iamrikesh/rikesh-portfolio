@@ -261,12 +261,32 @@ export function stage(
       const area = (unit * unit) / 34000;
       const color = light ? 0xee101010 : 0xeef5f5f1;
       const stride = portrait ? 6 : 4;
+      // A narrow highlight wraps around the portrait without moving its points.
+      const crest =
+        portrait && !still && age > 1 ? 1.2 - 0.24 * ((age - 1) % 10) : 2;
+      const spread = portrait ? area * 0.78 : area;
       for (let j = 0; j < data.length; j += stride) {
         const facing = portrait ? data[j + 5] * c - data[j + 4] * s : 1;
         if (facing <= 0) continue;
-        const x = data[j],
-          y = data[j + 1],
-          z = data[j + 2];
+        const density = portrait
+          ? Math.min(1, area * 2.6) * (0.16 + 0.68 * facing)
+          : area;
+        // Hash the ring index so thinning never leaves repeating rows.
+        const hash = portrait ? Math.imul(j ^ (j >>> 8), 0x45d9f3b) : 0;
+        const sample = portrait
+          ? (Math.imul(hash ^ (hash >>> 16), 0x45d9f3b) >>> 0) / 4294967296
+          : (j % 101) / 101;
+        if (sample > density) continue;
+        const x = data[j], y = data[j + 1], z = data[j + 2];
+        let relief = 0;
+        if (portrait) {
+          const d = (y - crest - 0.055 * z + 0.015 * x) / 0.105;
+          if (Math.abs(d) < 1) {
+            const falloff = 1 - d * d;
+            // A brighter leading slope suggests a tiny ridge in the light.
+            relief = falloff ** 3 * (0.33 - 0.24 * d) * (0.65 + 0.35 * facing);
+          }
+        }
         const depth = c * z - s * x,
           project =
             unit / (1 - (depth * u - y * v) * (portrait ? 0.055 : 0.14));
@@ -290,7 +310,7 @@ export function stage(
             ? (Math.min(
                 255,
                 data[j + 3] *
-                  (0.78 +
+                  (0.77 + relief +
                     0.24 * facing -
                     0.18 * (data[j + 4] * c + data[j + 5] * s)),
               ) <<
@@ -299,15 +319,12 @@ export function stage(
             : data[j + 3]
               ? 0xff0076ff
               : color;
-        const density = portrait
-          ? Math.min(1, area * 2.6) * (0.26 + 0.74 * facing)
-          : area;
-        if (density < 1 && (j % 101) / 101 > density) continue;
         buffer[p] = col;
-        if (area > 1 && (j % 97) / 97 < (area - 1) / 2) {
+        const footprint = portrait ? (hash & 65535) / 65536 : (j % 97) / 97;
+        if (spread > 1 && footprint < (spread - 1) / 2) {
           buffer[p + 1] = col;
           buffer[p + size] = col;
-          if (area > 3) buffer[p + size + 1] = col;
+          if (spread > 3) buffer[p + size + 1] = col;
         }
       }
       dc.putImageData(layer, 0, 0);
@@ -336,7 +353,7 @@ export function stage(
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
         ctx.globalAlpha =
-          0.07 + 0.23 * Math.sin(t * Math.PI) ** 2 + 0.03 * Math.sin(age * 2.1);
+          0.045 + 0.23 * Math.sin(t * Math.PI) ** 2;
 
         blur.clearRect(0, 0, 72, 72);
         blur.drawImage(dots, 0, 0, 72, 72);
