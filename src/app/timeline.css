@@ -656,3 +656,160 @@ html:has(.plain) {
     transition: color 0.18s;
   }
 }
+.orbits {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  animation: orbit-intro 0.8s ease both;
+}
+@keyframes orbit-intro {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.folio .orbit-button {
+  position: absolute;
+  left: 0;
+  top: 0;
+  offset-path: ellipse(17% 17% at 50% 37%);
+  offset-rotate: 0deg;
+  animation: circulate 32s var(--phase) linear infinite;
+  height: 44px;
+  padding: 0 4px;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  white-space: nowrap;
+  font: 600 clamp(11px, 0.9vw, 15px) / 1 var(--mono);
+  letter-spacing: -0.03em;
+}
+@keyframes circulate {
+  0% {
+    offset-distance: 0%;
+    scale: 1;
+  }
+  25% {
+    offset-distance: 25%;
+    scale: 1.08;
+  }
+  50% {
+    offset-distance: 50%;
+    scale: 1;
+  }
+  75% {
+    offset-distance: 75%;
+    scale: 0.93;
+  }
+  100% {
+    offset-distance: 100%;
+    scale: 1;
+  }
+}
+@media (hover: hover) {
+  .orbits:has(button:hover) button {
+    animation-play-state: paused;
+  }
+}
+.orbits:has(button:is(:focus-visible, :active)) button,
+.exhibit:has(.topic-panel[open]) .orbit-button {
+  animation-play-state: paused;
+}
+/* Keep each detached label's place in the cycle while it's off the path. */
+.folio .orbit-button.placed {
+  offset-path: none;
+  scale: 1 !important;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+}
+.orbit-button span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--fg);
+  color: var(--bg);
+  padding: 8px 11px;
+  border-radius: 3px;
+  transition:
+    background 0.16s,
+    color 0.16s;
+}
+.orbit-button span:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff7621;
+}
+.orbit-button:is(:hover, :focus-visible, :active) span {
+  background: #ff8126;
+  color: #111;
+}
+.orbit-button:is(:hover, :focus-visible, :active) span:before {
+  background: currentColor;
+}
+.folio .orbit-button:active {
+  cursor: grabbing;
+  z-index: 4;
+}
+.topic-panel {
+  margin: auto;
+  width: min(410px, 90vw);
+  max-height: 85svh;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid currentColor;
+}
+.topic-panel::backdrop {
+  background: #10101080;
+  backdrop-filter: blur(5px);
+}
+.topic-panel article {
+  padding: clamp(20px, 3vw, 32px);
+}
+.topic-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 600 13px var(--mono);
+}
+.topic-panel h2 {
+  font:
+    800 clamp(36px, 6vw, 60px) / 1 "Barlow Condensed",
+    sans-serif;
+  letter-spacing: -0.03em;
+  margin: 24px 0 16px;
+}
+.topic-panel p {
+  font-size: 17px;
+  line-height: 1.45;
+}
+.topic-panel a,
+.return-chip {
+  display: block;
+  margin-top: 20px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 800px) and (max-aspect-ratio: 20/17) {
+  .folio .orbit-button {
+    offset-path: ellipse(min(32%, calc(50% - 64px)) 13% at 50% 26%);
+    font-size: 11px;
+  }
+  .orbit-button span {
+    padding: 7px 9px;
+    gap: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbits {
+    animation: none;
+  }
+  .folio .orbit-button {
+    animation-play-state: paused;
+  }
+}

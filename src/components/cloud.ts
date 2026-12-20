@@ -252,6 +252,47 @@ export function cloud(index: number) {
           1,
         );
       }
+  } else if (index === 8) {
+    // Four triangular folds share a nose. The keel projects below the wings.
+    type Vertex = [number, number, number];
+    const nose: Vertex = [0.98, -0.66, -0.18];
+    const tail: Vertex[] = [
+      [-1, -0.22, -0.68],
+      [-0.45, 0.13, -0.1],
+      [-0.36, 0.66, 0.05],
+      [-0.37, 0.18, 0.12],
+      [0.04, 0.68, 0.78],
+    ];
+    function seam(a: Vertex, b: Vertex, accent = 0) {
+      line(...a, ...b, 0.014, accent);
+    }
+    for (let j = 0; j < 4; j++) {
+      const a = tail[j],
+        b = tail[j + 1];
+      const count = [17400, 7200, 2900, 11800][j];
+      for (let i = 0; i < count; i++) {
+        const u = Math.sqrt(rand()),
+          v = rand();
+        const coordinate = (axis: number) =>
+          nose[axis] * (1 - u) + u * (a[axis] * (1 - v) + b[axis] * v);
+        point(coordinate(0), coordinate(1), coordinate(2), j === 1 ? 1 : 0);
+      }
+      seam(a, b, j === 1 ? 1 : 0);
+      seam(nose, a, j === 1 ? 1 : 0);
+    }
+    seam(nose, tail[4]);
+    // A dotted flight path curls behind the left wing.
+    for (let i = 0; i < 5200; i++) {
+      const t = rand();
+      if ((t * 16) % 1 > 0.58) continue;
+      const a = t * 6.4;
+      point(
+        -0.38 - 0.71 * t - 0.24 * Math.sin(a) + rand() * 0.012,
+        0.24 + 0.52 * t + 0.19 * Math.sin(a * 1.38) + rand() * 0.012,
+        0.28 * Math.cos(a),
+        1,
+      );
+    }
   } else {
     box(0, 0, 0, 0.96, 1.79, 0.13);
     box(0, -0.78, 0.08, 0.24, 0.043, 0.02);

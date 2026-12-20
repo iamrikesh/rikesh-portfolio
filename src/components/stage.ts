@@ -76,9 +76,9 @@ export function stage(
     turning: { id: number; start: number; angle: number } | null = null;
   const events = new AbortController();
   const options = { signal: events.signal };
-  function inPortrait(e: MouseEvent) {
+  function inModel(e: MouseEvent) {
     return (
-      (active === 0 || active === 8) &&
+      active >= 0 &&
       Math.abs(e.clientX - cx) < scale * 1.18 &&
       Math.abs(e.clientY - cy) < scale * 1.08
     );
@@ -86,7 +86,7 @@ export function stage(
   canvas.addEventListener(
     "pointerdown",
     (e) => {
-      if (!inPortrait(e) || e.button !== 0 || !e.isPrimary) return;
+      if (!inModel(e) || e.button !== 0 || !e.isPrimary) return;
       turning = { id: e.pointerId, start: e.clientX, angle: targetSpin };
       canvas.setPointerCapture(e.pointerId);
     },
@@ -103,7 +103,7 @@ export function stage(
   canvas.addEventListener(
     "dblclick",
     (e) => {
-      if (inPortrait(e)) {
+      if (inModel(e)) {
         targetSpin = 0;
         request();
       }
@@ -116,7 +116,7 @@ export function stage(
         turning.angle + ((e.clientX - turning.start) * Math.PI) / (scale * 1.5);
     canvas.style.cursor = turning
       ? "grabbing"
-      : inPortrait(e)
+      : inModel(e)
         ? "grab"
         : "default";
     mx = Math.tanh((e.clientX - cx) / Math.max(1, scale * 1.7)) * 0.6;
@@ -161,7 +161,7 @@ export function stage(
     const light = i % 2 === 1,
       ink = light ? "#101010" : "#f4f4ef";
     const item = stops[i],
-      portrait = i === 0 || i === 8;
+      portrait = i === 0;
     spin = still
       ? targetSpin
       : spin + (targetSpin - spin) * (1 - Math.exp(-dt * 19));
@@ -240,7 +240,7 @@ export function stage(
     const data = cache.get(key);
     if (data) {
       const yaw =
-        (portrait ? spin : 0) +
+        spin +
         px * (portrait ? 0.71 : 1.23) -
         shift +
         Math.sin(age * 0.76) * 0.105 +
@@ -256,7 +256,7 @@ export function stage(
         v = Math.sin(tilt);
       const size = dots.width,
         mid = size / 2,
-        unit = scale * dpr * (portrait ? 1 : 0.82);
+        unit = scale * dpr * (portrait || i === 8 ? 1 : 0.82);
       buffer.fill(0);
       const area = (unit * unit) / 34000;
       const color = light ? 0xee101010 : 0xeef5f5f1;
@@ -277,7 +277,9 @@ export function stage(
           ? (Math.imul(hash ^ (hash >>> 16), 0x45d9f3b) >>> 0) / 4294967296
           : (j % 101) / 101;
         if (sample > density) continue;
-        const x = data[j], y = data[j + 1], z = data[j + 2];
+        const x = data[j],
+          y = data[j + 1],
+          z = data[j + 2];
         let relief = 0;
         if (portrait) {
           const d = (y - crest - 0.055 * z + 0.015 * x) / 0.105;
@@ -310,7 +312,8 @@ export function stage(
             ? (Math.min(
                 255,
                 data[j + 3] *
-                  (0.77 + relief +
+                  (0.77 +
+                    relief +
                     0.24 * facing -
                     0.18 * (data[j + 4] * c + data[j + 5] * s)),
               ) <<
@@ -352,8 +355,7 @@ export function stage(
       if (portrait) {
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        ctx.globalAlpha =
-          0.045 + 0.23 * Math.sin(t * Math.PI) ** 2;
+        ctx.globalAlpha = 0.045 + 0.23 * Math.sin(t * Math.PI) ** 2;
 
         blur.clearRect(0, 0, 72, 72);
         blur.drawImage(dots, 0, 0, 72, 72);
@@ -379,36 +381,6 @@ export function stage(
       direction * out * 1.55 + px * 0.15 - shift,
       dt,
     );
-    ctx.textAlign = "center";
-    ctx.textBaseline = "alphabetic";
-    const count = portrait && Math.abs(spin) > 0.05 ? 0 : item.chips.length;
-    if (count) {
-      ctx.globalAlpha = 1 - out;
-      for (let j = 0; j < count; j++) {
-        const a = age * 0.43 + (j * Math.PI * 2) / count;
-        const x =
-          cx +
-          (mobile ? w * 0.36 : Math.min(w * 0.17, h * 0.326)) * Math.cos(a);
-        const y =
-          cy +
-          scale * (0.32 * Math.sin(a) + 0.14 * Math.cos(age + j * 3) - 0.14);
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(Math.sin(age + j) * 0.13);
-        const size = (mobile ? 9 : 12) * (1 + 0.13 * Math.sin(a)) * (1 - out);
-        ctx.scale(size / 12, size / 12);
-        ctx.font = "600 12px monospace";
-        const width = ctx.measureText(item.chips[j]).width + 24;
-        ctx.fillStyle = ink;
-        ctx.fillRect(-width / 2, -12, width, 24);
-        for (let k = -width / 2 + 6; k < width / 2 - 2; k += 10)
-          ctx.fillRect(k, -17, 3, 34);
-        ctx.fillStyle = light ? "white" : "#101010";
-        ctx.fillText("• " + item.chips[j], 0, 4);
-        ctx.restore();
-      }
-    }
-    ctx.globalAlpha = 1;
     if (!still || letters.moving()) request();
   }
 

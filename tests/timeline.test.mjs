@@ -34,13 +34,22 @@ test("the chapter links are unique and all earlier projects remain reachable", (
   for (const c of cases) assert.ok(c.name && c.detail && c.text);
 });
 test("each career scene generates finite point positions and an accent", () => {
-  for (let i = 1; i < stops.length - 1; i++) {
+  for (let i = 1; i < stops.length; i++) {
     const data = cloud(i);
     assert.ok(data.length > 4000);
     assert.equal(data.length % 4, 0);
     assert.ok(data.every(Number.isFinite));
     assert.ok(data.some((v, k) => k % 4 === 3 && v === 1));
   }
+});
+test("all orbit labels have details and contact actions", () => {
+  const { topics } = load("content/topics");
+  for (const stop of stops)
+    for (const name of stop.chips) {
+      assert.ok(topics[name]?.body, name);
+      if (stop.id === "contact")
+        assert.ok(topics[name].url && topics[name].action);
+    }
 });
 
 test("the opening portrait renders without a browser, photo download or decoder", () => {

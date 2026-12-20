@@ -4,6 +4,7 @@ import Image from "next/image";
 import { profile } from "@/content/profile";
 import { stops } from "@/content/timeline";
 import { stage } from "@/components/stage";
+import { Orbit } from "@/components/Orbit";
 import "@fontsource/barlow-condensed/latin-800.css";
 import "./timeline.css";
 import "./preview.css";
@@ -53,7 +54,7 @@ export default function Home() {
     }
     function key(e: KeyboardEvent) {
       if (
-        dialog.current?.open ||
+        document.querySelector("dialog[open]") ||
         e.altKey ||
         e.metaKey ||
         e.ctrlKey ||
@@ -117,6 +118,9 @@ export default function Home() {
       ))}
       <div className="exhibit">
         <canvas ref={canvas} aria-hidden="true" />
+        {stop.chips.length > 0 && (
+          <Orbit key={stop.id} chapter={stop.label} names={stop.chips} />
+        )}
         <div
           className="letters"
           role="group"
