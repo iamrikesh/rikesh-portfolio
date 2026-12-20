@@ -395,6 +395,19 @@ html:has(.study[open]) {
 .plain article {
   margin-bottom: 3em;
 }
+.plain h1,
+.plain h2 {
+  font:
+    800 clamp(30px, 5vw, 60px) / 1.1 "Barlow Condensed",
+    sans-serif;
+  margin: 1em 0 0.4em;
+}
+.plain p,
+.plain nav {
+  line-height: 1.65;
+  margin: 1em 0;
+  max-width: 68ch;
+}
 html:has(.plain) {
   scroll-snap-type: none;
 }
@@ -413,8 +426,7 @@ html:has(.plain) {
   .bar nav {
     gap: 3vw;
   }
-  .bar nav a:nth-child(2),
-  .bar nav a:last-child {
+  .bar nav a:nth-child(n + 4) {
     display: none;
   }
   .sides {

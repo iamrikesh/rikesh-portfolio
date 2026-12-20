@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Fraunces, Work_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import { origin } from "./site";
 
 const fraunces = Fraunces({
   variable: "--font-fraunces",
@@ -17,27 +18,15 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
-const title = "Rikesh Puri | Co-founder & COO at Yukta Applications";
-const description =
-  "Software, operations and farming in Nepal. Explore Rikesh Puri’s work at Yukta Applications and his personal engineering projects.";
-
 export const metadata: Metadata = {
-  metadataBase: new URL("https://www.rikeshpuri.com.np"),
-  title,
-  description,
-  alternates: { canonical: "/" },
-  openGraph: {
-    type: "profile",
-    title,
-    description,
-    url: "/",
-    images: ["/cover.jpg"],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title,
-    description,
-    images: ["/cover.jpg"],
+  metadataBase: new URL(origin),
+  authors: [{ name: "Rikesh Puri", url: origin + "/about" }],
+  robots: {
+    index: true,
+    follow: true,
+    "max-image-preview": "large",
+    "max-snippet": -1,
+    "max-video-preview": -1,
   },
 };
 

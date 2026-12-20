@@ -1,0 +1,114 @@
+.reading {
+  width: min(1080px, 90vw);
+  margin: auto;
+  font:
+    400 clamp(16px, 1.4vw, 19px) / 1.62 var(--font-work-sans),
+    sans-serif;
+  letter-spacing: -0.025em;
+  color: var(--foreground);
+}
+.reading header,
+.reading nav,
+.reading-lead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(12px, 3vw, 42px);
+}
+.reading header,
+.reading small,
+.reading footer nav {
+  font:
+    500 clamp(11px, 1.05vw, 14px) / 1.55 var(--font-jetbrains-mono),
+    monospace;
+  letter-spacing: -0.025em;
+}
+.reading header {
+  padding: 24px 0;
+}
+.reading header a:first-child {
+  font-weight: 700;
+}
+.reading section,
+.reading footer {
+  border-top: 1px solid var(--border);
+  padding: clamp(40px, 6vw, 90px) 0;
+  scroll-margin: 0;
+}
+.reading small {
+  display: block;
+  color: var(--accent);
+}
+.reading h1,
+.reading h2,
+.reading h3 {
+  font-family: var(--font-fraunces), serif;
+  font-weight: 500;
+  line-height: 1.07;
+  letter-spacing: -0.055em;
+}
+.reading h1 {
+  font-size: clamp(48px, 8vw, 106px);
+  margin: 20px 0 32px;
+}
+.reading h2 {
+  font-size: clamp(32px, 4vw, 58px);
+  margin: 14px 0 24px;
+}
+.reading h3 {
+  font-size: clamp(25px, 2.4vw, 35px);
+  margin-bottom: 12px;
+}
+.reading p {
+  max-width: 67ch;
+  margin: 0 0 1em;
+}
+.reading-lead p {
+  font-size: clamp(19px, 1.9vw, 26px);
+  max-width: 52ch;
+  margin: 0;
+}
+.reading-lead img {
+  width: min(30%, 280px);
+  border-radius: 50%;
+}
+.reading article {
+  display: grid;
+  grid-template-columns: 32% 1fr;
+  gap: 4%;
+  border-top: 1px solid var(--border);
+  margin-top: 34px;
+  padding-top: 34px;
+}
+.reading article p:last-child {
+  margin-bottom: 0;
+}
+.reading :is(section, footer) a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--accent);
+}
+.reading a:hover {
+  color: var(--accent);
+}
+.reading footer nav {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  .reading-lead {
+    align-items: start;
+    flex-direction: column-reverse;
+    gap: 22px;
+  }
+  .reading-lead img {
+    width: 136px;
+  }
+  .reading article {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .reading header nav {
+    gap: 10px;
+  }
+}
