@@ -1,10 +1,31 @@
+import { lettering } from "./letters";
 import { cloud } from "./cloud";
 import { stops } from "@/content/timeline";
 
-export function stage(canvas: HTMLCanvasElement, read: () => number) {
+export function stage(
+  canvas: HTMLCanvasElement,
+  read: () => number,
+  progress: (height: number) => number,
+) {
   const ctx = canvas.getContext("2d")!;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const image = new Image();
+  const host = canvas.parentElement!;
+  const letters = lettering(host.querySelector(".letters")!, request);
+  let travel = 0;
+  const glow = document.createElement("canvas");
+  glow.width = glow.height = 64;
+  const halo = glow.getContext("2d")!;
+  const gradient = halo.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, "#fff");
+  gradient.addColorStop(0.28, "#fff9");
+  gradient.addColorStop(1, "#fff0");
+  halo.fillStyle = gradient;
+  halo.fillRect(0, 0, 64, 64);
+  const soft = document.createElement("canvas");
+  soft.width = soft.height = 72;
+  const blur = soft.getContext("2d")!;
+  const departing = document.createElement("canvas");
+  const previous = departing.getContext("2d")!;
   const cache = new Map<number, Float32Array>();
   let w = 0,
     h = 0,
@@ -31,7 +52,7 @@ export function stage(canvas: HTMLCanvasElement, read: () => number) {
   function resize() {
     w = canvas.clientWidth;
     h = canvas.clientHeight;
-    dpr = Math.min(2, devicePixelRatio, 2400 / Math.max(w, h));
+    dpr = Math.min(1.65, devicePixelRatio, 2100 / Math.max(w, h));
     canvas.width = w * dpr;
     canvas.height = h * dpr;
     mobile = w <= 800 && h >= w * 0.85;
@@ -50,8 +71,8 @@ export function stage(canvas: HTMLCanvasElement, read: () => number) {
     request();
   }
   function pointer(e: PointerEvent) {
-    mx = e.clientX / w - 0.5;
-    my = e.clientY / h - 0.5;
+    mx = Math.tanh((e.clientX - cx) / Math.max(1, scale * 1.7)) * 0.6;
+    my = Math.tanh((e.clientY - cy) / Math.max(1, scale * 1.7)) * 0.6;
     request();
   }
   function request() {
@@ -63,25 +84,34 @@ export function stage(canvas: HTMLCanvasElement, read: () => number) {
     if (!w || !h || document.hidden) return;
     const still = reduced.matches;
     const i = read();
-    if (!still && i === active && now - last < 30) {
-      request();
-      return;
-    }
-    age += still ? 0 : Math.min(48, now - last) * 0.001;
+    const dt = Math.min(50, now - last) * 0.001;
+    age += still ? 0 : dt;
     last = now;
+    const ease = 1 - Math.exp(-dt * 13);
+    travel = still
+      ? 0
+      : travel +
+        (Math.max(-0.5, Math.min(0.5, progress(h) - i)) - travel) * ease;
     if (i !== active) {
+      if (!still && active !== -1) {
+        departing.width = dots.width;
+        departing.height = dots.height;
+        previous.drawImage(dots, 0, 0);
+      }
       direction = i < active ? -1 : 1;
       started = now;
+      travel = 0;
       active = i;
     }
     const t = still ? 1 : Math.min(1, (now - started) / 1100),
       out = (1 - t) ** 3;
+    const shift = travel * 1.35;
     const light = i % 2 === 1,
       ink = light ? "#101010" : "#f4f4ef";
     const item = stops[i],
       portrait = i === 0 || i === 8;
-    px = still ? 0 : px + (mx - px) * 0.09;
-    py = still ? 0 : py + (my - py) * 0.09;
+    px = still ? 0 : px + (mx - px) * ease;
+    py = still ? 0 : py + (my - py) * ease;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     ctx.lineWidth = 1;
@@ -151,16 +181,19 @@ export function stage(canvas: HTMLCanvasElement, read: () => number) {
     }
     ctx.setLineDash([]);
     const key = portrait ? 0 : i;
-    if (!cache.has(key) && (!portrait || image.naturalWidth))
-      cache.set(key, cloud(key, image));
+    if (!cache.has(key)) cache.set(key, cloud(key));
     const data = cache.get(key);
     if (data) {
       const yaw =
-        px * 0.36 +
+        px * (portrait ? 0.68 : 1.23) -
+        shift +
         Math.sin(age * 0.76) * 0.105 +
         direction * out * 1.85 +
         (portrait ? 0 : Math.sin(age * 0.48) * 0.32 - 0.18);
-      const tilt = (portrait ? 0 : 0.16) + py * 0.25 + 0.035 * Math.sin(age);
+      const tilt =
+        (portrait ? 0 : 0.16) +
+        py * (portrait ? 0.48 : 0.92) +
+        0.035 * Math.sin(age);
       const c = Math.cos(yaw),
         s = Math.sin(yaw),
         u = Math.cos(tilt),
@@ -177,9 +210,20 @@ export function stage(canvas: HTMLCanvasElement, read: () => number) {
           z = data[j + 2] - (portrait ? 0.21 : 0);
         const depth = c * z - s * x,
           project = unit / (1 - (depth * u - y * v) * 0.14);
-        const scatter = out * (j % 13) * 0.084;
-        const a = Math.floor(mid + project * (x * c + z * s + x * scatter));
-        const b = Math.floor(mid + project * (y * u + depth * v + y * scatter));
+        const phase =
+          t >= 0.88 ? 0 : Math.max(0, 1 - t * 1.65 + (j % 113) * 0.004);
+        const drift = phase * phase;
+        const scatter = Math.abs(travel) * 0.45 + drift * 0.6;
+        const a = Math.floor(
+          mid +
+            project *
+              (x * c + z * s + x * scatter + drift * ((j % 67) / 22 - 1.5)),
+        );
+        const b = Math.floor(
+          mid +
+            project *
+              (y * u + depth * v + y * scatter + drift * ((j % 59) / 20 - 1.5)),
+        );
         if (a < 1 || a >= size - 1 || b < 1 || b >= size - 1) continue;
         const p = b * size + a,
           col = portrait
@@ -196,57 +240,58 @@ export function stage(canvas: HTMLCanvasElement, read: () => number) {
         }
       }
       dc.putImageData(layer, 0, 0);
-      ctx.globalAlpha = 1 - out;
-      ctx.drawImage(
-        dots,
-        cx - mid / dpr,
-        cy - mid / dpr + Math.sin(age * 1.38) * scale * 0.024,
-        size / dpr,
-        size / dpr,
-      );
+      const drawX = cx - mid / dpr + px * scale * 0.12;
+      const drawY =
+        cy -
+        mid / dpr +
+        Math.sin(age * 1.38) * scale * 0.024 +
+        py * scale * 0.08;
+      if (t < 0.34 && departing.width) {
+        ctx.save();
+        ctx.globalAlpha = (1 - t / 0.34) ** 2 * 0.78;
+        const stretch = 1 - t * 1.75;
+        ctx.translate(cx - direction * t * scale, cy);
+        ctx.scale(stretch, 1);
+        ctx.drawImage(
+          departing,
+          -mid / dpr,
+          -mid / dpr,
+          size / dpr,
+          size / dpr,
+        );
+        ctx.restore();
+      }
+      if (portrait) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha =
+          0.07 + 0.23 * Math.sin(t * Math.PI) ** 2 + 0.03 * Math.sin(age * 2.1);
+
+        blur.clearRect(0, 0, 72, 72);
+        blur.drawImage(dots, 0, 0, 72, 72);
+        ctx.drawImage(soft, drawX, drawY, size / dpr, size / dpr);
+        const bloom = scale * 1.65;
+        ctx.drawImage(glow, cx - bloom, cy - bloom, bloom * 2, bloom * 2);
+        ctx.restore();
+      }
+      ctx.globalAlpha = (1 - 0.58 * out) * (1 - Math.abs(travel) * 0.82);
+      ctx.drawImage(dots, drawX, drawY, size / dpr, size / dpr);
       ctx.globalAlpha = 1;
     }
-    const title = item.title;
-    ctx.font = "800 110px 'Barlow Condensed',Impact,sans-serif";
-    const widths = [...title].map((ch) => ctx.measureText(ch).width + 10);
-    const total = widths.reduce((a, b) => a + b, 0),
-      maxWidth = mobile ? Math.min(w * 0.84, h * 0.68) : r * 1.48;
-    const arc = mobile ? 0.57 : 0.81,
-      sz = Math.min(
-        (mobile ? h * 0.076 : h * 0.162) / 110,
-        (maxWidth * 1.17) / total,
-      );
-    const arcRadius = Math.min(radius * 0.91, maxWidth / (2 * Math.sin(arc)));
-    const span = Math.min(arc, (total * sz) / (2 * arcRadius));
-    let cursor = 0;
+    if (!host.classList.contains("painted")) host.classList.add("painted");
+    letters.draw(
+      item.title,
+      w,
+      h,
+      mobile,
+      r,
+      radius,
+      base,
+      ry,
+      direction * out * 1.55 + px * 0.15 - shift,
+    );
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
-    for (let j = 0; j < title.length; j++) {
-      const a =
-        ((cursor + widths[j] / 2) / total - 0.5) * span * 2 +
-        direction * out * 1.65 +
-        px * 0.15;
-      cursor += widths[j];
-      if (Math.abs(a) > 1.57) continue;
-      ctx.save();
-      ctx.translate(
-        cx + arcRadius * Math.sin(a),
-        base + ry * (mobile ? 0.9 : 0.81) * Math.cos(a),
-      );
-      ctx.transform(
-        Math.cos(a) * sz,
-        (-Math.sin(a) * sz * ry) / radius,
-        0,
-        sz,
-        0,
-        0,
-      );
-      for (let d = 16; d >= 0; d--) {
-        ctx.fillStyle = d ? (light ? "#535350" : "#969692") : ink;
-        ctx.fillText(title[j], -Math.tan(a) * d, -d * 0.34);
-      }
-      ctx.restore();
-    }
     const count = item.chips.length;
     if (count) {
       ctx.globalAlpha = 1 - out;
@@ -277,8 +322,7 @@ export function stage(canvas: HTMLCanvasElement, read: () => number) {
     ctx.globalAlpha = 1;
     if (!still) request();
   }
-  image.onload = request;
-  image.src = "/rikesh.webp";
+
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   document.fonts.ready.then(request);
@@ -290,6 +334,7 @@ export function stage(canvas: HTMLCanvasElement, read: () => number) {
     request,
     dispose() {
       dead = true;
+      letters.dispose();
       observer.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", pointer);

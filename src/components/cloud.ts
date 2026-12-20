@@ -1,5 +1,6 @@
+import { density } from "../content/density";
 // World units run from -1 to 1. The fourth coordinate selects the accent material.
-export function cloud(index: number, photo: HTMLImageElement) {
+export function cloud(index: number) {
   const points: number[] = [];
   let seed = 9283;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -97,36 +98,15 @@ export function cloud(index: number, photo: HTMLImageElement) {
       }
   }
   if (index === 0 || index === 8) {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 960;
-    const ctx = canvas.getContext("2d")!;
-
-    const mask = new Path2D(
-      "M48 959 L96 708 Q98 695 118 692 L321 600 L361 541 L338 480 Q246 483 255 407 Q218 375 250 308 Q242 271 287 245 Q300 196 360 180 Q409 140 479 154 Q540 127 592 170 Q690 194 657 261 L624 302 L636 349 L625 390 Q659 447 635 464 L634 503 L620 537 Q627 592 571 594 L782 668 Q840 681 842 695 L907 960 Z",
-    );
-    ctx.clip(mask);
-    ctx.drawImage(photo, 0, 0, 960, 960);
-    const data = ctx.getImageData(0, 0, 960, 960).data;
+    const packed = atob(density);
     for (let i = 0; i < 235000; i++) {
       const u = rand() * 960,
         v = 135 + rand() * 825;
-      if (!data[4 * (Math.floor(v) * 960 + Math.floor(u)) + 3]) continue;
-      const n = 4 * (Math.floor(v) * 960 + Math.floor(u)),
-        l = (data[n] * 0.3 + data[n + 1] * 0.59 + data[n + 2] * 0.11) / 255;
-      // Boost local contrast around the eyes, jaw and lapels before sampling.
-      const neighbor =
-        (data[n - 64] +
-          data[n + 64] +
-          (data[n - 61440] ?? data[n]) +
-          (data[n + 61440] ?? data[n])) /
-        1020;
-      const tone = Math.max(
-        0,
-        Math.min(
-          1,
-          (l - 0.29) * 1.9 + 0.28 + (data[n] / 255 - neighbor) * 0.85,
-        ),
-      );
+      const cell = (v >> 2) * 240 + (u >> 2);
+      const level = (packed.charCodeAt(cell >> 1) >> ((cell & 1) * 4)) & 15;
+      if (!level) continue;
+      const tone = (level - 1) / 14,
+        l = tone;
       if (rand() > 0.038 + tone * 0.84) continue;
       const x = (u - 480) / 425,
         y = (v - 553) / 425;

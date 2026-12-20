@@ -576,3 +576,83 @@ html:has(.plain) {
 .rail button:focus-visible span {
   outline: 2px solid #ff7800;
 }
+
+.exhibit:not(.painted)::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 41%;
+  width: min(57svh, 37vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background-size: contain;
+  mix-blend-mode: screen;
+  animation: breathe 1s ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  from {
+    opacity: 0.68;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-width: 800px) and (max-aspect-ratio: 20/17) {
+  .exhibit:not(.painted)::before {
+    top: 26%;
+    width: min(42svh, 100vw);
+  }
+}
+.letters {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --edge: #888;
+  z-index: 2;
+}
+.paper .letters {
+  --edge: #686865;
+}
+.folio .letters button {
+  font:
+    800 110px/1 "Barlow Condensed",
+    Impact,
+    sans-serif;
+  letter-spacing: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  height: 92px;
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+  cursor: grab;
+  will-change: transform;
+}
+.folio .letters button.held {
+  cursor: grabbing;
+  z-index: 1;
+  color: #ff8126;
+}
+.folio .bar,
+.folio .rail,
+.folio .next {
+  z-index: 3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .exhibit {
+    transition:
+      background-color 0.32s ease-in-out,
+      color 0.32s ease-in-out;
+  }
+  .rail input {
+    transition: background-size 0.36s ease;
+  }
+  .letters button {
+    transition: color 0.18s;
+  }
+}

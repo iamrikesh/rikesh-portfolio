@@ -6,6 +6,7 @@ import { stops } from "@/content/timeline";
 import { stage } from "@/components/stage";
 import "@fontsource/barlow-condensed/latin-800.css";
 import "./timeline.css";
+import "./preview.css";
 
 const last = stops.length - 1;
 const email = "mailto:" + profile.email;
@@ -18,14 +19,25 @@ export default function Home() {
   const stop = stops[active],
     item = stop.cases[study] ?? stop.cases[0];
   const [copied, copy] = useState(false);
-  function go(n: number) {
+  function go(n: number, animate = true) {
     const id = stops[n].id;
-    document.getElementById(id)?.scrollIntoView({ behavior: "instant" });
+    document.getElementById(id)?.scrollIntoView({
+      behavior:
+        animate &&
+        Math.abs(idx.current - n) === 1 &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "smooth"
+          : "instant",
+    });
     history.replaceState(null, "", "#" + id);
   }
   useEffect(() => {
     const el = canvas.current!;
-    const scene = stage(el, () => idx.current);
+    const scene = stage(
+      el,
+      () => idx.current,
+      (height) => window.scrollY / height,
+    );
     function update() {
       const n = Math.max(
         0,
@@ -77,13 +89,13 @@ export default function Home() {
       }
     }
     const n = stops.findIndex((s) => "#" + s.id === location.hash);
-    if (n > 0) go(n);
+    if (n > 0) go(n, false);
     if (location.hash === "#valley") go(7);
     update();
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("keydown", key);
     const observer = new ResizeObserver(() => {
-      if (idx.current) go(idx.current);
+      if (idx.current) go(idx.current, false);
     });
     observer.observe(el);
     return () => {
@@ -105,6 +117,11 @@ export default function Home() {
       ))}
       <div className="exhibit">
         <canvas ref={canvas} aria-hidden="true" />
+        <div
+          className="letters"
+          role="group"
+          aria-label="Draggable letters. Double-click a letter to reset."
+        />
         <header className="bar">
           <button onClick={() => go(0)}>Rikesh Puri</button>
           <nav>
@@ -216,7 +233,7 @@ export default function Home() {
             max={last}
             value={active}
             aria-valuetext={stop.label}
-            onChange={(e) => go(+e.target.value)}
+            onChange={(e) => go(+e.target.value, false)}
             style={{ backgroundSize: (active / last) * 100 + "% 2px" }}
           />
           <div>

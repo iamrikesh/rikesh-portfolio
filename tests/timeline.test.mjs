@@ -15,7 +15,7 @@ function load(path) {
     },
   ).outputText;
   new Function("require", "exports", src)(
-    (s) => load("content/" + s.slice(2)),
+    (s) => load(s.startsWith("../") ? s.slice(3) : "content/" + s.slice(2)),
     exports,
   );
   return exports;
@@ -37,4 +37,11 @@ test("each career scene generates finite point positions and an accent", () => {
     assert.ok(data.every(Number.isFinite));
     assert.ok(data.some((v, k) => k % 4 === 3 && v === 1));
   }
+});
+
+test("the opening portrait renders without a browser, photo download or decoder", () => {
+  const points = cloud(0);
+  assert.ok(points.length > 40000);
+  assert.ok(points.every(Number.isFinite));
+  assert.deepEqual(cloud(8), points);
 });
