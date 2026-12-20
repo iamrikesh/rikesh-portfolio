@@ -1,4 +1,3 @@
-import { density } from "../content/density";
 // World units run from -1 to 1. The fourth coordinate selects the accent material.
 export function cloud(index: number) {
   const points: number[] = [];
@@ -97,36 +96,7 @@ export function cloud(index: number) {
         );
       }
   }
-  if (index === 0 || index === 8) {
-    const packed = atob(density);
-    for (let i = 0; i < 235000; i++) {
-      const u = rand() * 960,
-        v = 135 + rand() * 825;
-      const cell = (v >> 2) * 240 + (u >> 2);
-      const level = (packed.charCodeAt(cell >> 1) >> ((cell & 1) * 4)) & 15;
-      if (!level) continue;
-      const tone = (level - 1) / 14,
-        l = tone;
-      if (rand() > 0.038 + tone * 0.84) continue;
-      const x = (u - 480) / 425,
-        y = (v - 553) / 425;
-      const face = Math.sqrt(
-        Math.max(0, 1 - ((u - 455) / 222) ** 2 - ((v - 382) / 271) ** 2),
-      );
-      const nose = Math.exp(-(((u - 604) / 43) ** 2 + ((v - 440) / 54) ** 2));
-      const shoulder = Math.sqrt(Math.max(0, 1 - x * x));
-      point(
-        x,
-        y,
-        0.36 * face +
-          0.16 * nose +
-          0.23 * shoulder * Math.min(1, Math.max(0, (v - 490) / 168)) +
-          0.06 * l +
-          rand() * 0.023,
-        -Math.round(105 + 150 * tone),
-      );
-    }
-  } else if (index === 1) {
+  if (index === 1) {
     for (let i = 0; i < 18; i++)
       ball(
         0.14 * Math.cos(i * 2.4),

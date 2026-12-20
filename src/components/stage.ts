@@ -1,3 +1,4 @@
+import { bust } from "./bust";
 import { lettering } from "./letters";
 import { cloud } from "./cloud";
 import { stops } from "@/content/timeline";
@@ -70,7 +71,54 @@ export function stage(
     buffer = new Uint32Array(layer.data.buffer);
     request();
   }
+  let spin = 0,
+    targetSpin = 0,
+    turning: { id: number; start: number; angle: number } | null = null;
+  const events = new AbortController();
+  const options = { signal: events.signal };
+  function inPortrait(e: MouseEvent) {
+    return (
+      (active === 0 || active === 8) &&
+      Math.abs(e.clientX - cx) < scale * 1.18 &&
+      Math.abs(e.clientY - cy) < scale * 1.08
+    );
+  }
+  canvas.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!inPortrait(e) || e.button !== 0 || !e.isPrimary) return;
+      turning = { id: e.pointerId, start: e.clientX, angle: targetSpin };
+      canvas.setPointerCapture(e.pointerId);
+    },
+    options,
+  );
+  canvas.addEventListener(
+    "lostpointercapture",
+    () => {
+      turning = null;
+      canvas.style.cursor = "grab";
+    },
+    options,
+  );
+  canvas.addEventListener(
+    "dblclick",
+    (e) => {
+      if (inPortrait(e)) {
+        targetSpin = 0;
+        request();
+      }
+    },
+    options,
+  );
   function pointer(e: PointerEvent) {
+    if (turning && turning.id === e.pointerId)
+      targetSpin =
+        turning.angle + ((e.clientX - turning.start) * Math.PI) / (scale * 1.5);
+    canvas.style.cursor = turning
+      ? "grabbing"
+      : inPortrait(e)
+        ? "grab"
+        : "default";
     mx = Math.tanh((e.clientX - cx) / Math.max(1, scale * 1.7)) * 0.6;
     my = Math.tanh((e.clientY - cy) / Math.max(1, scale * 1.7)) * 0.6;
     request();
@@ -101,6 +149,10 @@ export function stage(
       direction = i < active ? -1 : 1;
       started = now;
       travel = 0;
+      age = 0;
+      spin = targetSpin = 0;
+      turning = null;
+      mx = my = px = py = 0;
       active = i;
     }
     const t = still ? 1 : Math.min(1, (now - started) / 1100),
@@ -110,6 +162,9 @@ export function stage(
       ink = light ? "#101010" : "#f4f4ef";
     const item = stops[i],
       portrait = i === 0 || i === 8;
+    spin = still
+      ? targetSpin
+      : spin + (targetSpin - spin) * (1 - Math.exp(-dt * 19));
     px = still ? 0 : px + (mx - px) * ease;
     py = still ? 0 : py + (my - py) * ease;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -181,11 +236,12 @@ export function stage(
     }
     ctx.setLineDash([]);
     const key = portrait ? 0 : i;
-    if (!cache.has(key)) cache.set(key, cloud(key));
+    if (!cache.has(key)) cache.set(key, portrait ? bust() : cloud(key));
     const data = cache.get(key);
     if (data) {
       const yaw =
-        px * (portrait ? 0.68 : 1.23) -
+        (portrait ? spin : 0) +
+        px * (portrait ? 0.71 : 1.23) -
         shift +
         Math.sin(age * 0.76) * 0.105 +
         direction * out * 1.85 +
@@ -204,12 +260,16 @@ export function stage(
       buffer.fill(0);
       const area = (unit * unit) / 34000;
       const color = light ? 0xee101010 : 0xeef5f5f1;
-      for (let j = 0; j < data.length; j += 4) {
+      const stride = portrait ? 6 : 4;
+      for (let j = 0; j < data.length; j += stride) {
+        const facing = portrait ? data[j + 5] * c - data[j + 4] * s : 1;
+        if (facing <= 0) continue;
         const x = data[j],
           y = data[j + 1],
-          z = data[j + 2] - (portrait ? 0.21 : 0);
+          z = data[j + 2];
         const depth = c * z - s * x,
-          project = unit / (1 - (depth * u - y * v) * 0.14);
+          project =
+            unit / (1 - (depth * u - y * v) * (portrait ? 0.055 : 0.14));
         const phase =
           t >= 0.88 ? 0 : Math.max(0, 1 - t * 1.65 + (j % 113) * 0.004);
         const drift = phase * phase;
@@ -227,11 +287,22 @@ export function stage(
         if (a < 1 || a >= size - 1 || b < 1 || b >= size - 1) continue;
         const p = b * size + a,
           col = portrait
-            ? (-data[j + 3] << 24) | 0xf5f5f1
+            ? (Math.min(
+                255,
+                data[j + 3] *
+                  (0.78 +
+                    0.24 * facing -
+                    0.18 * (data[j + 4] * c + data[j + 5] * s)),
+              ) <<
+                24) |
+              0xf5f5f1
             : data[j + 3]
               ? 0xff0076ff
               : color;
-        if (area < 1 && (j % 101) / 101 > area) continue;
+        const density = portrait
+          ? Math.min(1, area) * (0.22 + 0.7 * facing)
+          : area;
+        if (density < 1 && (j % 101) / 101 > density) continue;
         buffer[p] = col;
         if (area > 1 && (j % 97) / 97 < (area - 1) / 2) {
           buffer[p + 1] = col;
@@ -289,10 +360,11 @@ export function stage(
       base,
       ry,
       direction * out * 1.55 + px * 0.15 - shift,
+      dt,
     );
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
-    const count = item.chips.length;
+    const count = portrait && Math.abs(spin) > 0.05 ? 0 : item.chips.length;
     if (count) {
       ctx.globalAlpha = 1 - out;
       for (let j = 0; j < count; j++) {
@@ -320,7 +392,7 @@ export function stage(
       }
     }
     ctx.globalAlpha = 1;
-    if (!still) request();
+    if (!still || letters.moving()) request();
   }
 
   const observer = new ResizeObserver(resize);
@@ -334,6 +406,7 @@ export function stage(
     request,
     dispose() {
       dead = true;
+      events.abort();
       letters.dispose();
       observer.disconnect();
       cancelAnimationFrame(frame);

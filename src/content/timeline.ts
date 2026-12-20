@@ -200,7 +200,7 @@ export const stops: Stop[] = [
         name: "Interactive portrait",
         text: "One photograph, thousands of points.",
         detail:
-          "The opening portrait uses the same photograph as my previous homepage. Each point samples the original image and has a position in depth. Move the pointer over the portrait to see the relief.",
+          "The opening portrait uses the same photograph as my previous homepage. I used the photo to shape a particle bust and estimated the parts the camera couldn’t see. Drag horizontally to turn it, or double-click to face forward.",
         stack: "Next.js · TypeScript · Canvas",
         url: "https://github.com/iamrikesh/rikesh-portfolio",
       },

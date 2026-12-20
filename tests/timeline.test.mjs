@@ -1,3 +1,4 @@
+import Matter from "matter-js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -15,7 +16,10 @@ function load(path) {
     },
   ).outputText;
   new Function("require", "exports", src)(
-    (s) => load(s.startsWith("../") ? s.slice(3) : "content/" + s.slice(2)),
+    (s) =>
+      s === "matter-js"
+        ? Matter
+        : load(s.startsWith("../") ? s.slice(3) : "content/" + s.slice(2)),
     exports,
   );
   return exports;
@@ -40,8 +44,44 @@ test("each career scene generates finite point positions and an accent", () => {
 });
 
 test("the opening portrait renders without a browser, photo download or decoder", () => {
-  const points = cloud(0);
+  const { bust } = load("components/bust");
+  const points = bust();
   assert.ok(points.length > 40000);
   assert.ok(points.every(Number.isFinite));
-  assert.deepEqual(cloud(8), points);
+  assert.ok(points.length % 6 === 0);
+  for (const angle of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+    let count = 0;
+    for (let j = 0; j < points.length; j += 6)
+      if (
+        points[j + 5] * Math.cos(angle) - points[j + 4] * Math.sin(angle) >
+        0.1
+      )
+        count++;
+    assert.ok(count > 9000);
+  }
+});
+
+test("dropped letters fall, bounce, collide and clear on a new title", () => {
+  const physics = load("components/letterPhysics").createLetterPhysics();
+  physics.prepare(700, 500);
+  const position = () => physics.place("K", 150, 400, 50, 76);
+  position();
+  physics.place("R", 350, 444, 60, 76);
+  physics.grab("K", 0);
+  physics.move(350, 80, 100);
+  physics.drop(1000);
+  let bounced = false,
+    prev = 80;
+  for (let j = 0; j < 190; j++) {
+    physics.step(1 / 60);
+    const pos = position();
+    if (j === 6) assert.ok(pos.y > 80);
+    if (pos.y < prev - 0.2) bounced = true;
+    prev = pos.y;
+  }
+  assert.ok(bounced);
+  assert.ok(prev < 400 && prev > 330);
+  physics.reset();
+  physics.prepare(700, 500);
+  assert.equal(position(), undefined);
 });
