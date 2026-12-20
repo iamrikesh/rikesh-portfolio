@@ -300,7 +300,7 @@ export function stage(
               ? 0xff0076ff
               : color;
         const density = portrait
-          ? Math.min(1, area) * (0.22 + 0.7 * facing)
+          ? Math.min(1, area * 2.6) * (0.26 + 0.74 * facing)
           : area;
         if (density < 1 && (j % 101) / 101 > density) continue;
         buffer[p] = col;

@@ -6,8 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
-    "prebuild": "node scripts/portrait.mjs"
+    "lint": "eslint"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",

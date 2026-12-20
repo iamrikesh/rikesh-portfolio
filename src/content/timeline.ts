@@ -198,9 +198,9 @@ export const stops: Stop[] = [
       },
       {
         name: "Interactive portrait",
-        text: "One photograph, thousands of points.",
+        text: "Four views, one interactive portrait.",
         detail:
-          "The opening portrait uses the same photograph as my previous homepage. I used the photo to shape a particle bust and estimated the parts the camera couldn’t see. Drag horizontally to turn it, or double-click to face forward.",
+          "I aligned the front, back and both side views to build a 360° particle portrait. Drag horizontally to turn it, or double-click to face forward.",
         stack: "Next.js · TypeScript · Canvas",
         url: "https://github.com/iamrikesh/rikesh-portfolio",
       },
