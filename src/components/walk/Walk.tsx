@@ -8,6 +8,8 @@ import { Play } from "./Play";
 import { Music } from "./Music";
 import "./walk.css";
 import "./play.css";
+import {rides,type Flight} from "./sky";
+import "./sky.css";
 
 const destinations = [
   ...sites,
@@ -16,7 +18,7 @@ const destinations = [
   "Class 7B",
   "Volleyball",
   "Bridge",
-  "Café table",
+  "Café table", "Wildflower meadow",
 ];
 
 const prices = [80, 150, 180];
@@ -39,7 +41,9 @@ export default function Walk({
     stage: initial > 2 ? "visit" : "door",
   });
   const [guided, setGuided] = useState(false);
-  const [life, setLife] = useState(newLife);
+  const [flight,setFlight]=useState<Flight|null>(null);
+const [light,setLight]=useState<"Auto"|"Day"|"Night">("Auto");
+ const [life, setLife] = useState(newLife);
   const [completed, setCompleted] = useState<number[]>([]);
   const [visited, setVisited] = useState<number[]>([]);
   const tip = guideStep(hud, completed, visited);
@@ -87,7 +91,7 @@ export default function Walk({
     modal.current?.focus();
   };
   function jump(i: number, inside = false) {
-    engine.current?.go(i, inside);
+    if(i>=20)engine.current?.ride(i-20);else engine.current?.go(i, inside);
     toggle(false);
     if (menu.current) menu.current.value = "";
     modal.current?.focus();
@@ -112,7 +116,7 @@ export default function Walk({
           toggle(false);
         },
         () => fail(true),
-        setLife,
+        setLife,setFlight,
       );
       engine.current.guide(false);
     } catch {
@@ -124,6 +128,18 @@ export default function Walk({
       document.body.style.overflow = overflow;
     };
   }, [initial, dusk]);
+ useEffect(()=>{
+ if(light!=="Auto"){engine.current?.lighting(light==="Night");return}
+ const abort=new AbortController();
+ async function sync(){
+ const hour=new Date().getHours();
+ let night=hour<6||hour>=18;
+ try{const response=await fetch("/api/daylight",{signal:abort.signal,cache:"no-store"});const data=await response.json();if(typeof data.night==="boolean")night=data.night}catch{/* Offline preview uses device hours. */}
+ if(!abort.signal.aborted)engine.current?.lighting(night)
+ }
+ void sync();const timer=setInterval(sync,300000);
+ return ()=>{abort.abort();clearInterval(timer)}
+ },[initial,dusk,light])
   return (
     <dialog
       ref={modal}
@@ -166,13 +182,13 @@ export default function Walk({
           <header>
             <button onClick={exit}>← Map</button>
             <strong>
-              {life.playing
+              {flight?rides[flight.id]:life.playing
                 ? "You " + life.score[0] + "  /  " + life.score[1] + " Nima"
                 : life.seat >= 0
                   ? "Table " + (life.seat + 1)
                   : hud.area}
             </strong>
-            {!life.playing && (
+            {!flight&&!life.playing && (
               <button
                 onClick={() => {
                   toggle(false);
@@ -189,7 +205,7 @@ export default function Walk({
               defaultValue=""
               onChange={(e) => {
                 const value = Number(e.target.value);
-                jump(value % 10, value >= 10);
+                jump(value>=20?value:value%10,value>=10);
               }}
             >
               <option disabled value="">
@@ -205,11 +221,26 @@ export default function Walk({
                   {s} desk
                 </option>
               ))}
-            </select>
-            <button aria-label="Movement help" onClick={() => toggle(!help)}>
+            <optgroup label="Sky rides">{rides.map((name,i)=><option key={name} value={20+i}>{name}</option>)}</optgroup></select>
+            {!flight&&<button aria-label="Movement help" onClick={() => toggle(!help)}>
               ?
-            </button>
+            </button>}
           </header>
+<div className="sky-tools">
+<button title="Switch lighting" onClick={()=>setLight(light==="Auto"?"Night":light==="Night"?"Day":"Auto")}>{light==="Night"?"☾":light==="Day"?"☀":"◐"} {light}</button>
+{!flight&&!help&&!life.playing&&life.seat<0&&<button onClick={()=>jump(20)}>Fly drone</button>}
+</div>
+{flight&&<>
+<div className="sky-info">{flight.landing?"Returning":flight.view} · {flight.height} m</div>
+<div className="sky-buttons">
+{[1,-1].map(v=><button key={v} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);engine.current?.lift(v)}} onLostPointerCapture={()=>engine.current?.lift(0)}>{flight.id===3?v>0?"Pump":"Ease":v>0?"↑ Up":"↓ Down"}</button>)}
+</div>
+<div className="sky-bar"><div><button onClick={()=>engine.current?.view()}>View</button>
+{flight.id!==3&&<button disabled={flight.landing} onClick={()=>engine.current?.land()}>Land</button>}
+<button onClick={()=>engine.current?.exitRide()}>Exit</button></div>
+<small>{flight.id===3?"W / S swing":(flight.id===0?"WASD fly · ":"")+"Space / Shift altitude · L land"} · Mouse look · V view · Q exit</small></div>
+</>}
+{!flight&&<>
 
           {!help &&
             !life.playing &&
@@ -271,6 +302,7 @@ export default function Walk({
               <button onClick={() => toggle(false)}>Got it</button>
             </div>
           )}
+</>}
           <span className="aim" aria-hidden="true" />
           <div
             className="joystick"
@@ -291,7 +323,7 @@ export default function Walk({
           >
             <span />
           </div>
-          <footer>
+{!flight&&<><footer>
             {hud.neighbor && !help && (
               <button onClick={() => engine.current?.talk()}>
                 <kbd>T</kbd> Talk to {hud.neighbor}
@@ -334,7 +366,7 @@ export default function Walk({
               : life.seat >= 0
                 ? "Stand up"
                 : "Turn around"}
-          </button>
+          </button></>}
         </div>
       ) : (
         <div className="walk-overlay">

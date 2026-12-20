@@ -1,0 +1,11 @@
+.sky-tools,.sky-buttons,.sky-info,.sky-bar{position:absolute;display:flex;gap:7px;align-items:center;color:white}
+.sky-tools,.sky-buttons{right:3vw;flex-direction:column;align-items:stretch}
+.sky-tools,.sky-info{top:calc(max(20px,env(safe-area-inset-top)) + 60px)}
+.sky-info{left:3vw;background:#112627dc;border:1px solid #e3fff433;border-radius:30px;padding:9px 17px;font:500 14px monospace}
+.sky-buttons{bottom:115px}
+.sky-buttons button{touch-action:none;user-select:none}
+.sky-bar{bottom:max(24px,env(safe-area-inset-bottom));width:100%;flex-direction:column;text-shadow:0 1px 5px #000}
+.sky-bar>div{display:flex;gap:7px}
+.sky-bar button:first-child,.sky-tools button+button{background:#ffce74;color:#14282b}
+.sky-bar button:hover,.sky-tools button:hover{background:#43635b;color:white}
+@media(pointer:coarse),(max-width:650px){.sky-bar small{display:none}.sky-bar{bottom:max(14px,env(safe-area-inset-bottom))}.sky-buttons{bottom:90px}.sky-tools button,.sky-bar button{font-size:13px;padding:0 12px}}
